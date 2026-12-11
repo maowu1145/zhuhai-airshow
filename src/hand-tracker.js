@@ -133,38 +133,85 @@
       this.cal.neutralDepth = clamp(neutralDepth, 0.1, 0.9);
     }
 
+    async requestCameraStream() {
+      const getUM = (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function')
+        ? (c) => navigator.mediaDevices.getUserMedia(c)
+        : (navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia)
+          ? (c) => new Promise((resolve, reject) => {
+              const legacy = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia;
+              legacy.call(navigator, c, resolve, reject);
+            })
+          : null;
+
+      if (!getUM) {
+        const err = new Error('getUserMedia unavailable');
+        err.name = 'NotSupportedError';
+        throw err;
+      }
+
+      // 3-tier progressive constraint fallback for strict mobile Android / iOS WebViews
+      const candidates = [
+        { video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
+        { video: { facingMode: 'user' }, audio: false },
+        { video: true, audio: false },
+      ];
+      let lastErr = null;
+      for (let i = 0; i < candidates.length; i += 1) {
+        try {
+          return await getUM(candidates[i]);
+        } catch (err) {
+          lastErr = err;
+          // Stop immediately on explicit permission denial or security block
+          if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError' || err.name === 'SecurityError')) {
+            throw err;
+          }
+        }
+      }
+      throw lastErr || new Error('Camera unavailable');
+    }
+
     async start() {
       if (this.active) return;
 
       // Low-version WebView & HTTPS secure-context capability check before touching camera / Worker APIs
       if (typeof window !== 'undefined' && window.isSecureContext === false) {
-        this.onStatus('error', '需 HTTPS 才能开摄像头');
+        this.onStatus('error', '需 HTTPS 才能开摄像头', '请使用 HTTPS 链接打开页面以启用摄像头');
         return;
       }
-      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
-        this.onStatus('error', '当前环境不支持摄像头');
+      // Check if an outer platform iframe (e.g. mini-app sandbox) explicitly blocks camera via Permissions-Policy
+      try {
+        const policy = document.permissionsPolicy || document.featurePolicy;
+        if (policy && typeof policy.allowsFeature === 'function' && policy.allowsFeature('camera') === false) {
+          this.onStatus('error', '平台未开放相机', '当前内置容器未开放摄像头权限，请用系统浏览器打开或直接触控游玩');
+          return;
+        }
+      } catch (_) {}
+
+      const hasLegacyGUM = Boolean(navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia);
+      if ((!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') && !hasLegacyGUM) {
+        this.onStatus('error', '当前环境不支持摄像头', '当前内置浏览器不支持网页摄像头接口，已自动启用触控模式');
         return;
       }
       if (typeof Worker === 'undefined' || typeof createImageBitmap !== 'function' || typeof OffscreenCanvas === 'undefined') {
-        this.onStatus('error', '内核版本偏低，请用触控');
+        this.onStatus('error', '内核版本偏低，请用触控', '当前 WebView 内核偏低，可直接单指触控飞行');
         return;
       }
 
       this.onStatus('loading', '正在启动摄像头...');
 
       try {
-        this.stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: 'user',
-            width: { ideal: 640 },
-            height: { ideal: 480 },
-          },
-          audio: false,
-        });
-        this.video.srcObject = this.stream;
-        const playPromise = this.video.play();
-        if (playPromise && typeof playPromise.then === 'function') {
-          await playPromise;
+        this.stream = await this.requestCameraStream();
+        if (this.video) {
+          this.video.muted = true;
+          this.video.playsInline = true;
+          this.video.setAttribute('playsinline', '');
+          this.video.setAttribute('webkit-playsinline', 'true');
+          this.video.setAttribute('muted', '');
+          this.video.srcObject = this.stream;
+          const playPromise = this.video.play();
+          if (playPromise && typeof playPromise.then === 'function') {
+            await playPromise;
+          }
         }
       } catch (err) {
         if (this.stream) {
@@ -172,7 +219,29 @@
           this.stream = null;
         }
         if (this.video) this.video.srcObject = null;
-        this.onStatus('error', '无法访问摄像头');
+        const name = (err && err.name) || '';
+        const inIframe = (typeof window !== 'undefined' && window.self !== window.top);
+        let shortMsg = '无法访问摄像头';
+        let detailMsg = '';
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+          if (inIframe) {
+            shortMsg = '容器未授权相机';
+            detailMsg = '当前页面位于平台沙盒中，未获得相机权限；请在右上角用系统浏览器打开，或直接触控游玩';
+          } else {
+            shortMsg = '未开启相机权限';
+            detailMsg = '请在手机「设置 → 哔哩哔哩/浏览器 → 相机」中允许访问，或直接触控游玩';
+          }
+        } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+          shortMsg = '未检测到摄像头';
+          detailMsg = '未找到可用摄像头设备，可直接触控飞行';
+        } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+          shortMsg = '摄像头被占用';
+          detailMsg = '摄像头正被其他应用占用，请关闭后重试';
+        } else if (name) {
+          shortMsg = `相机不可用 (${name})`;
+          detailMsg = `摄像头启动失败 (${name})，可直接触控飞行`;
+        }
+        this.onStatus('error', shortMsg, detailMsg);
         throw err;
       }
 

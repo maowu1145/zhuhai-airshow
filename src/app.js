@@ -3465,9 +3465,12 @@
   const tracker = new window.HandTracker({
     video: camVideo,
     previewCanvas: camOverlay,
-    onStatus(state, label) {
+    onStatus(state, label, detail) {
       btnCamera.dataset.state = state;
       camLabel.textContent = label;
+      if (state === 'error' && detail) {
+        showStuntToast(detail);
+      }
       camPip.hidden = state !== 'ready';
       btnCalibrate.hidden = state !== 'ready';
       if (state === 'ready') {
