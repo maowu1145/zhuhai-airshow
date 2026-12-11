@@ -108,6 +108,8 @@
   const btnCalSkip = document.getElementById('btn-cal-skip');
   const btnQuality = document.getElementById('btn-quality');
   const qualityLabel = document.getElementById('quality-label');
+  const btnSensitivity = document.getElementById('btn-sensitivity');
+  const sensitivityLabel = document.getElementById('sensitivity-label');
   const btnSound = document.getElementById('btn-sound');
   const soundIcoOn = document.getElementById('sound-ico-on');
   const soundIcoOff = document.getElementById('sound-ico-off');
@@ -1807,6 +1809,38 @@
 
   applyQualityTier(activeQualityTier, false);
 
+  // Flight control sensitivity setting (default: calm 0.72x for smoother, steadier control)
+  const SENSITIVITY_TIERS = {
+    calm: { id: 'calm', short: '手感·稳', name: '柔和 · 稳', scale: 0.72 },
+    normal: { id: 'normal', short: '手感·中', name: '标准 · 中', scale: 0.95 },
+    agile: { id: 'agile', short: '手感·敏', name: '敏捷 · 敏', scale: 1.22 },
+  };
+  const SENSITIVITY_ORDER = ['calm', 'normal', 'agile'];
+  let sensitivityMode = safeGetStorage('zhuhai_flight_sens_v1', 'calm');
+  if (!SENSITIVITY_TIERS[sensitivityMode]) sensitivityMode = 'calm';
+
+  function getFlightSensScale() {
+    return (SENSITIVITY_TIERS[sensitivityMode] || SENSITIVITY_TIERS.calm).scale;
+  }
+
+  function applySensitivityMode(modeId, announce) {
+    const cfg = SENSITIVITY_TIERS[modeId] || SENSITIVITY_TIERS.calm;
+    sensitivityMode = cfg.id;
+    safeSetStorage('zhuhai_flight_sens_v1', sensitivityMode);
+    if (sensitivityLabel) sensitivityLabel.textContent = cfg.short;
+    if (announce) {
+      showStuntToast(`操控灵敏度：${cfg.name} (${Math.round(cfg.scale * 100)}%)`);
+    }
+  }
+  applySensitivityMode(sensitivityMode, false);
+
+  if (btnSensitivity) {
+    btnSensitivity.addEventListener('click', () => {
+      const idx = SENSITIVITY_ORDER.indexOf(sensitivityMode);
+      applySensitivityMode(SENSITIVITY_ORDER[(idx + 1) % SENSITIVITY_ORDER.length], true);
+    });
+  }
+
   if (btnQuality) {
     btnQuality.addEventListener('click', () => {
       const idx = QUALITY_ORDER.indexOf(qualityMode);
@@ -3313,11 +3347,13 @@
     const nx = e.clientX / window.innerWidth;
     const ny = e.clientY / window.innerHeight;
     if (phase === 'spotter' && !tracker.active) {
-      spotterTargetYaw = 0.52 + (0.5 - nx) * 2.45;
-      spotterTargetPitch = Math.max(-0.08, Math.min(0.95, 0.24 + (0.52 - ny) * 1.15));
+      const sens = getFlightSensScale();
+      spotterTargetYaw = 0.52 + (0.5 - nx) * 2.45 * sens;
+      spotterTargetPitch = Math.max(-0.08, Math.min(0.95, 0.24 + (0.52 - ny) * 1.15 * sens));
     } else if ((phase === 'tutorial' || phase === 'takeoff' || phase === 'climbing' || phase === 'flying') && !tracker.active) {
-      steer.bank = Math.max(-1, Math.min(1, (nx - 0.5) * 2.5));
-      steer.pitch = Math.max(-1, Math.min(1, (0.52 - ny) * 2.4));
+      const sens = getFlightSensScale();
+      steer.bank = Math.max(-1, Math.min(1, (nx - 0.5) * 2.4 * sens));
+      steer.pitch = Math.max(-1, Math.min(1, (0.52 - ny) * 2.3 * sens));
     }
   });
 
@@ -3342,8 +3378,9 @@
       const nx = t.clientX / window.innerWidth;
       const ny = t.clientY / window.innerHeight;
       if ((phase === 'tutorial' || phase === 'takeoff' || phase === 'climbing' || phase === 'flying') && !tracker.active) {
-        steer.bank = Math.max(-1, Math.min(1, (nx - 0.5) * 2.5));
-        steer.pitch = Math.max(-1, Math.min(1, (0.52 - ny) * 2.4));
+        const sens = getFlightSensScale();
+        steer.bank = Math.max(-1, Math.min(1, (nx - 0.5) * 2.4 * sens));
+        steer.pitch = Math.max(-1, Math.min(1, (0.52 - ny) * 2.3 * sens));
       }
     }, { passive: true });
     window.addEventListener('touchend', () => { steer.pointerDown = false; }, { passive: true });
@@ -3555,8 +3592,9 @@
           return;
         }
         // Smooth hand aiming for telephoto camera pan & tilt
-        spotterTargetYaw = 0.52 - hand.moveX * 1.35;
-        spotterTargetPitch = Math.max(-0.08, Math.min(0.95, 0.22 + hand.moveY * 0.65));
+        const sens = getFlightSensScale();
+        spotterTargetYaw = 0.52 - hand.moveX * 1.35 * sens;
+        spotterTargetPitch = Math.max(-0.08, Math.min(0.95, 0.22 + hand.moveY * 0.65 * sens));
 
         // Fast hand clench (快速合拢) triggers photo shutter or toggles video recording!
         const nowMs = performance.now();
@@ -3572,9 +3610,10 @@
       }
 
       if ((inFlight || phase === 'tutorial') && !anyModalOpen) {
-        steer.bank = hand.moveX;
-        steer.pitch = hand.moveY;
-        steer.axialRoll = hand.palmRoll || 0;
+        const sens = getFlightSensScale();
+        steer.bank = Math.max(-1, Math.min(1, hand.moveX * sens));
+        steer.pitch = Math.max(-1, Math.min(1, hand.moveY * sens));
+        steer.axialRoll = (hand.palmRoll || 0) * sens;
         steer.fistGrip = hand.fistGrip || 0;
         steer.handSmoke = hand.openPalm;
         if (inFlight) {

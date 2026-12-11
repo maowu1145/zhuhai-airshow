@@ -2419,7 +2419,8 @@ body {
   .tb-btn .tb-label {
     display: none;
   }
-  #btn-quality .tb-label {
+  #btn-quality .tb-label,
+  #btn-sensitivity .tb-label {
     display: inline;
     font-size: 11px;
   }
