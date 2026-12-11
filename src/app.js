@@ -740,7 +740,9 @@
     btnWelcomeMouse.addEventListener('click', () => {
       unlockAudio();
       welcomeModal.hidden = true;
-      enterTutorial(0);
+      if (!safeGetStorage('zhuhai_plane_preflight_v3', '')) {
+        enterTutorial(0);
+      }
     });
   }
   if (btnSound) {
@@ -3822,8 +3824,8 @@
     });
   }
 
-  // First visit: show clean Welcome choice (Camera Hand Flight vs Mouse) BEFORE tutorial!
-  if (!safeGetStorage('zhuhai_plane_preflight_v3', '')) {
+  // Show centered camera-launch prompt on every fresh visit (required for user-gesture camera authorization in Toy)
+  if (welcomeModal) {
     welcomeModal.hidden = false;
   }
 
