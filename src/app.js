@@ -501,11 +501,16 @@
     calRingArc.style.strokeDashoffset = '239';
     calIcon.textContent = '✋';
     calStatus.textContent = '请在镜头前自然张开惯用手';
+    if (camPip && tracker.active) {
+      camPip.hidden = false;
+      camPip.classList.add('cal-elevated');
+    }
     calModal.hidden = false;
   }
 
   function closeCalibration() {
     calState.active = false;
+    if (camPip) camPip.classList.remove('cal-elevated');
     calModal.hidden = true;
   }
 

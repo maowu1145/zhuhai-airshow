@@ -1943,6 +1943,25 @@ body {
   border-color: rgba(56, 189, 248, 0.85);
 }
 
+/* During hand calibration, elevate & enlarge the live camera preview cleanly above the calibration card! */
+.cam-pip.cal-elevated {
+  top: max(18px, env(safe-area-inset-top)) !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translateX(-50%) !important;
+  width: min(216px, 56vw) !important;
+  height: calc(min(216px, 56vw) * 0.75) !important;
+  z-index: 75 !important;
+  border: 2px solid rgba(56, 189, 248, 0.92) !important;
+  box-shadow: 0 16px 42px rgba(15, 23, 42, 0.42), 0 0 0 4px rgba(56, 189, 248, 0.24) !important;
+  pointer-events: none;
+}
+
+.cal-backdrop {
+  padding-top: 176px !important;
+}
+
 .cam-pip-resize {
   position: absolute;
   right: 0;
