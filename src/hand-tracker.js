@@ -93,6 +93,7 @@
 
       this.worker = null;
       this.stream = null;
+      this.usedToyCamera = false;
       this.active = false;
       this.workerReady = false;
       this.inFlight = false;
@@ -133,7 +134,55 @@
       this.cal.neutralDepth = clamp(neutralDepth, 0.1, 0.9);
     }
 
-    async requestCameraStream() {
+    async hasToyCameraApi() {
+      if (typeof window === 'undefined' || !window.toy || typeof window.toy.requestCamera !== 'function') {
+        return false;
+      }
+      const host = (window.location && window.location.hostname) || '';
+      if (host === '127.0.0.1' || host === 'localhost') {
+        return false;
+      }
+      if (typeof window.toy.isSupport === 'function') {
+        try {
+          const ok = await Promise.race([
+            Promise.resolve(window.toy.isSupport('requestCamera')),
+            new Promise((resolve) => setTimeout(() => resolve(true), 500)),
+          ]);
+          return Boolean(ok);
+        } catch (_) {
+          return true;
+        }
+      }
+      return true;
+    }
+
+    releaseCameraStream() {
+      const s = this.stream;
+      this.stream = null;
+      const wasToy = this.usedToyCamera;
+      this.usedToyCamera = false;
+      if (s) {
+        if (wasToy && typeof window !== 'undefined' && window.toy && typeof window.toy.stopMedia === 'function') {
+          try {
+            Promise.resolve(window.toy.stopMedia(s)).catch(() => {});
+          } catch (_) {}
+        }
+        try {
+          s.getTracks().forEach((t) => t.stop());
+        } catch (_) {}
+      }
+      if (this.video) {
+        this.video.srcObject = null;
+      }
+    }
+
+    async requestCameraStream(useToy) {
+      if (useToy && typeof window !== 'undefined' && window.toy && typeof window.toy.requestCamera === 'function') {
+        const stream = await window.toy.requestCamera({ facingMode: 'user' });
+        this.usedToyCamera = true;
+        return stream;
+      }
+
       const getUM = (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function')
         ? (c) => navigator.mediaDevices.getUserMedia(c)
         : (navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia)
@@ -149,7 +198,6 @@
         throw err;
       }
 
-      // 3-tier progressive constraint fallback for strict mobile Android / iOS WebViews
       const candidates = [
         { video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
         { video: { facingMode: 'user' }, audio: false },
@@ -158,10 +206,10 @@
       let lastErr = null;
       for (let i = 0; i < candidates.length; i += 1) {
         try {
+          this.usedToyCamera = false;
           return await getUM(candidates[i]);
         } catch (err) {
           lastErr = err;
-          // Stop immediately on explicit permission denial or security block
           if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError' || err.name === 'SecurityError')) {
             throw err;
           }
@@ -173,25 +221,29 @@
     async start() {
       if (this.active) return;
 
-      // Low-version WebView & HTTPS secure-context capability check before touching camera / Worker APIs
-      if (typeof window !== 'undefined' && window.isSecureContext === false) {
-        this.onStatus('error', '需 HTTPS 才能开摄像头', '请使用 HTTPS 链接打开页面以启用摄像头');
-        return;
-      }
-      // Check if an outer platform iframe (e.g. mini-app sandbox) explicitly blocks camera via Permissions-Policy
-      try {
-        const policy = document.permissionsPolicy || document.featurePolicy;
-        if (policy && typeof policy.allowsFeature === 'function' && policy.allowsFeature('camera') === false) {
-          this.onStatus('error', '平台未开放相机', '当前内置容器未开放摄像头权限，请用系统浏览器打开或直接触控游玩');
+      // Prefer official Bilibili Toy SDK camera API (window.toy.requestCamera) when inside Bilibili Toy!
+      const useToy = await this.hasToyCameraApi();
+
+      if (!useToy) {
+        if (typeof window !== 'undefined' && window.isSecureContext === false) {
+          this.onStatus('error', '需 HTTPS 才能开摄像头', '请使用 HTTPS 链接打开页面以启用摄像头');
           return;
         }
-      } catch (_) {}
+        try {
+          const policy = document.permissionsPolicy || document.featurePolicy;
+          if (policy && typeof policy.allowsFeature === 'function' && policy.allowsFeature('camera') === false) {
+            this.onStatus('error', '平台未开放相机', '当前内置容器未开放摄像头权限，请用系统浏览器打开或直接触控游玩');
+            return;
+          }
+        } catch (_) {}
 
-      const hasLegacyGUM = Boolean(navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia);
-      if ((!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') && !hasLegacyGUM) {
-        this.onStatus('error', '当前环境不支持摄像头', '当前内置浏览器不支持网页摄像头接口，已自动启用触控模式');
-        return;
+        const hasLegacyGUM = Boolean(navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia);
+        if ((!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') && !hasLegacyGUM) {
+          this.onStatus('error', '当前环境不支持摄像头', '当前内置浏览器不支持网页摄像头接口，已自动启用触控模式');
+          return;
+        }
       }
+
       if (typeof Worker === 'undefined' || typeof createImageBitmap !== 'function' || typeof OffscreenCanvas === 'undefined') {
         this.onStatus('error', '内核版本偏低，请用触控', '当前 WebView 内核偏低，可直接单指触控飞行');
         return;
@@ -200,7 +252,7 @@
       this.onStatus('loading', '正在启动摄像头...');
 
       try {
-        this.stream = await this.requestCameraStream();
+        this.stream = await this.requestCameraStream(useToy);
         if (this.video) {
           this.video.muted = true;
           this.video.playsInline = true;
@@ -208,29 +260,26 @@
           this.video.setAttribute('webkit-playsinline', 'true');
           this.video.setAttribute('muted', '');
           this.video.srcObject = this.stream;
+          // Per official Bilibili Toy SDK docs: explicit play() is required for async remote MediaStream on iOS
           const playPromise = this.video.play();
           if (playPromise && typeof playPromise.then === 'function') {
-            await playPromise;
+            await playPromise.catch(() => {});
           }
         }
       } catch (err) {
-        if (this.stream) {
-          this.stream.getTracks().forEach((t) => t.stop());
-          this.stream = null;
-        }
-        if (this.video) this.video.srcObject = null;
-        const name = (err && err.name) || '';
+        this.releaseCameraStream();
+        const name = (err && (err.code || err.name)) || '';
+        const msgStr = (err && err.message) ? String(err.message) : '';
         const inIframe = (typeof window !== 'undefined' && window.self !== window.top);
         let shortMsg = '无法访问摄像头';
         let detailMsg = '';
-        if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
-          if (inIframe) {
-            shortMsg = '容器未授权相机';
-            detailMsg = '当前页面位于平台沙盒中，未获得相机权限；请在右上角用系统浏览器打开，或直接触控游玩';
-          } else {
-            shortMsg = '未开启相机权限';
-            detailMsg = '请在手机「设置 → 哔哩哔哩/浏览器 → 相机」中允许访问，或直接触控游玩';
-          }
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError' || /deny|denied|reject|cancel|auth/i.test(String(name) + ' ' + msgStr)) {
+          shortMsg = '未开启相机权限';
+          detailMsg = useToy
+            ? '未获得相机授权，请重新点击开启并允许权限（或检查手机系统对哔哩哔哩的相机权限）'
+            : (inIframe
+              ? '当前页面位于平台沙盒中，未获得相机权限；请在右上角用系统浏览器打开，或直接触控游玩'
+              : '请在手机「设置 → 哔哩哔哩/浏览器 → 相机」中允许访问，或直接触控游玩');
         } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
           shortMsg = '未检测到摄像头';
           detailMsg = '未找到可用摄像头设备，可直接触控飞行';
@@ -250,12 +299,7 @@
         try {
           await this.initWorker();
         } catch (err) {
-          // Release camera stream cleanly if WASM worker fails to initialize
-          if (this.stream) {
-            this.stream.getTracks().forEach((t) => t.stop());
-            this.stream = null;
-          }
-          if (this.video) this.video.srcObject = null;
+          this.releaseCameraStream();
           if (this.worker) {
             try { this.worker.terminate(); } catch (_) {}
             this.worker = null;
@@ -306,13 +350,7 @@
         cancelAnimationFrame(this.rafId);
         this.rafId = 0;
       }
-      if (this.stream) {
-        this.stream.getTracks().forEach((t) => t.stop());
-        this.stream = null;
-      }
-      if (this.video) {
-        this.video.srcObject = null;
-      }
+      this.releaseCameraStream();
       this.hasHand = false;
       this.pinching = false;
       this.openPalm = false;

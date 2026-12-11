@@ -4,13 +4,39 @@
   const PROFILE_KEY = 'zhuhai_bili_profile_v1';
   const LOCAL_BOARD_KEY = 'zhuhai_local_leaderboard_v1';
 
+  const TOY_BOARD_MAP = { flypast: 1, wave: 2, slalom: 3, helix: 4 };
+  const ALL_CLEAR_OFFSET = 1000000;
+
+  function isLocalServerHost() {
+    if (!global.location) return false;
+    const h = global.location.hostname || '';
+    return h === '127.0.0.1' || h === 'localhost';
+  }
+
+  async function hasToyApi(method) {
+    if (!global.toy || typeof global.toy[method] !== 'function') return false;
+    if (isLocalServerHost()) return false;
+    if (typeof global.toy.isSupport === 'function') {
+      try {
+        const ok = await Promise.race([
+          Promise.resolve(global.toy.isSupport(method)),
+          new Promise((resolve) => setTimeout(() => resolve(false), 600)),
+        ]);
+        return Boolean(ok);
+      } catch (_) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   function normalizeAvatarForCanvas(rawFace) {
     const face = String(rawFace || '').trim();
     if (!face) return '';
     if (face.startsWith('/api/bili-avatar')) return face;
     const httpsFace = face.startsWith('http://') ? `https://${face.slice(7)}` : face;
-    // Proxy hdslb/bilibili avatars via local server when available so canvas toDataURL is never CORS-tainted
-    if (/^https:\/\/[^/]*(hdslb\.com|bilibili\.com)\//i.test(httpsFace) && global.location && global.location.protocol.startsWith('http')) {
+    // Proxy hdslb/bilibili avatars via local server ONLY on local dev host (static Toy CDN has no /api/bili-avatar)
+    if (/^https:\/\/[^/]*(hdslb\.com|bilibili\.com)\//i.test(httpsFace) && isLocalServerHost()) {
       return `/api/bili-avatar?url=${encodeURIComponent(httpsFace)}`;
     }
     return httpsFace;
@@ -18,16 +44,24 @@
 
   function extractProfileFromObj(u) {
     if (!u || typeof u !== 'object') return null;
-    const name = String(u.name || u.uname || u.nickname || u.nickName || '').trim();
-    const uid = String(u.uid || u.mid || u.userId || '').trim();
-    const face = normalizeAvatarForCanvas(u.avatarUrl || u.avatar || u.face || u.headImg || '');
+    const name = String(u.nickname || u.name || u.uname || u.nickName || '').trim();
+    const uid = String(u.toyOpenId || u.uid || u.mid || u.userId || '').trim();
+    const face = normalizeAvatarForCanvas(u.avatar || u.avatarUrl || u.face || u.headImg || '');
     if (!name && !uid) return null;
     return { uid, name, avatarUrl: face };
   }
 
-  // Async probe for Bilibili Toy / Bilibili Host SDK official user profile APIs
+  // Async probe for official Bilibili Toy SDK (window.toy.getUserProfile) + legacy host bridges
   async function resolveToyHostProfile() {
     try {
+      if (await hasToyApi('getUserProfile')) {
+        const res = await global.toy.getUserProfile();
+        const p = extractProfileFromObj(res);
+        if (p && p.name) {
+          saveProfile(p);
+          return p;
+        }
+      }
       const candidates = [
         global.biliToy && global.biliToy.getUserInfo,
         global.BiliToy && global.BiliToy.getUserInfo,
@@ -162,30 +196,84 @@
     }
   }
 
+  function mapToyRankItems(list, planeId, courseId) {
+    return (list || []).map((item, idx) => {
+      const rawScore = Number(item.score || 0);
+      const allClear = rawScore >= ALL_CLEAR_OFFSET;
+      const displayScore = allClear ? rawScore - ALL_CLEAR_OFFSET : rawScore;
+      return {
+        id: `toy_${idx}_${item.rank || idx + 1}`,
+        rank: item.rank || idx + 1,
+        callsign: String(item.nickname || 'B站飞行员'),
+        avatarUrl: normalizeAvatarForCanvas(item.avatar || ''),
+        planeId,
+        courseId,
+        score: displayScore,
+        hoops: allClear ? 6 : 0,
+        totalHoops: 6,
+        allClear,
+      };
+    });
+  }
+
   async function fetchBoard(planeId, courseId) {
-    try {
-      const resp = await fetch(
-        `/api/leaderboard?plane=${encodeURIComponent(planeId)}&course=${encodeURIComponent(courseId)}`
-      );
-      if (resp.ok) {
-        const data = await resp.json();
-        return Array.isArray(data.entries) ? data.entries : [];
-      }
-    } catch (_) {}
+    // 1. Official Bilibili Toy Global Leaderboard SDK (boards 1..4 per challenge)
+    if (await hasToyApi('getRankList')) {
+      try {
+        const board = TOY_BOARD_MAP[courseId] || 1;
+        const list = await global.toy.getRankList({ board, period: 'all', limit: 20 });
+        if (Array.isArray(list)) {
+          return mapToyRankItems(list, planeId, courseId);
+        }
+      } catch (_) {}
+    }
+    // 2. Local SQLite server (when running locally via server.py)
+    if (isLocalServerHost()) {
+      try {
+        const resp = await fetch(
+          `/api/leaderboard?plane=${encodeURIComponent(planeId)}&course=${encodeURIComponent(courseId)}`
+        );
+        if (resp.ok) {
+          const data = await resp.json();
+          return Array.isArray(data.entries) ? data.entries : [];
+        }
+      } catch (_) {}
+    }
     return loadLocalBoard(planeId, courseId);
   }
 
   async function submitScore(payload) {
-    try {
-      const resp = await fetch('/api/leaderboard', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (resp.ok) {
-        return await resp.json();
-      }
-    } catch (_) {}
+    // 1. Official Bilibili Toy Global Leaderboard SDK
+    if (await hasToyApi('submitScore')) {
+      try {
+        const board = TOY_BOARD_MAP[payload.courseId] || 1;
+        const baseScore = Math.max(0, Math.min(999999, Math.round(Number(payload.score) || 0)));
+        const encodedScore = (payload.allClear ? ALL_CLEAR_OFFSET : 0) + baseScore;
+        await global.toy.submitScore({ board, score: encodedScore });
+        let rank = 1;
+        if (await hasToyApi('getMyRank')) {
+          try {
+            const my = await global.toy.getMyRank({ board, period: 'all' });
+            if (my && my.ranked && my.rank) rank = my.rank;
+          } catch (_) {}
+        }
+        const entries = await fetchBoard(payload.planeId, payload.courseId);
+        return { rank, entries };
+      } catch (_) {}
+    }
+    // 2. Local SQLite server
+    if (isLocalServerHost()) {
+      try {
+        const resp = await fetch('/api/leaderboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (resp.ok) {
+          return await resp.json();
+        }
+      } catch (_) {}
+    }
     return saveLocalEntry(payload);
   }
 

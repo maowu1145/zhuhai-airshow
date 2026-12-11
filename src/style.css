@@ -2431,11 +2431,24 @@ body {
     font-size: 12px;
   }
   .plane-chip {
-    padding: 6px 10px;
+    padding: 5px 9px;
     font-size: 12px;
   }
   .plane-chip .chip-tag {
     display: none;
+  }
+  .plane-bar-unified {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100vw - 24px);
+    border-radius: 20px;
+    padding: 5px 8px;
+    gap: 4px;
+  }
+  .plane-picker-inner {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
   }
   .replay-preset-bar {
     flex-wrap: wrap;

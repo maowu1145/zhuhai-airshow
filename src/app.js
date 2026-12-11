@@ -2907,8 +2907,23 @@
   if (btnSnapshot) btnSnapshot.addEventListener('click', () => exportAirshowPoster(btnSnapshot));
   if (btnSnapshotCard) btnSnapshotCard.addEventListener('click', () => exportAirshowPoster(btnSnapshotCard));
   if (btnPosterDownload) {
-    btnPosterDownload.addEventListener('click', () => {
+    btnPosterDownload.addEventListener('click', async () => {
       if (!latestPosterDataUrl) return;
+      if (window.toy && typeof window.toy.saveImageToAlbum === 'function') {
+        try {
+          const ok = typeof window.toy.isSupport === 'function'
+            ? await window.toy.isSupport('saveImageToAlbum').catch(() => false)
+            : false;
+          if (ok) {
+            await window.toy.saveImageToAlbum({
+              base64Data: latestPosterDataUrl,
+              hintMsg: '保存 2026 珠海航展纪念海报到手机相册',
+            });
+            showStuntToast('✓ 海报已保存到手机相册');
+            return;
+          }
+        } catch (_) {}
+      }
       const link = document.createElement('a');
       link.download = latestPosterFilename;
       link.href = latestPosterDataUrl;
