@@ -241,6 +241,61 @@
   const countdownRingArc = document.getElementById('countdown-ring-arc');
   const countdownNum = document.getElementById('countdown-num');
   const countdownSub = document.getElementById('countdown-sub');
+  const modelLoadingOverlay = document.getElementById('model-loading-overlay');
+  const mlRingArc = document.getElementById('ml-ring-arc');
+  const mlPct = document.getElementById('ml-pct');
+  const mlTitle = document.getElementById('ml-title');
+  const mlSub = document.getElementById('ml-sub');
+  const mlBarFill = document.getElementById('ml-bar-fill');
+  const btnMlCancel = document.getElementById('btn-ml-cancel');
+  let mlActive = false;
+  let mlProgress = 0;
+  let mlTarget = 0;
+
+  function renderModelLoading(pct) {
+    const p = Math.max(0, Math.min(100, Math.round(pct)));
+    if (mlPct) mlPct.textContent = `${p}%`;
+    if (mlBarFill) mlBarFill.style.width = `${p}%`;
+    if (mlRingArc) mlRingArc.style.strokeDashoffset = String(232.5 * (1 - p / 100));
+  }
+
+  function showModelLoading(title, sub, startPct, targetPct) {
+    if (!modelLoadingOverlay) return;
+    mlActive = true;
+    modelLoadingOverlay.hidden = false;
+    if (mlTitle && title) mlTitle.textContent = title;
+    if (mlSub && sub) mlSub.textContent = sub;
+    mlProgress = Math.max(mlProgress, startPct);
+    mlTarget = Math.max(mlTarget, targetPct);
+    renderModelLoading(mlProgress);
+  }
+
+  function hideModelLoading(completed) {
+    if (!modelLoadingOverlay) return;
+    mlActive = false;
+    if (completed) {
+      mlProgress = 100;
+      renderModelLoading(100);
+      setTimeout(() => {
+        if (!mlActive && modelLoadingOverlay) {
+          modelLoadingOverlay.hidden = true;
+          mlProgress = 0;
+          mlTarget = 0;
+        }
+      }, 220);
+    } else {
+      modelLoadingOverlay.hidden = true;
+      mlProgress = 0;
+      mlTarget = 0;
+    }
+  }
+
+  if (btnMlCancel) {
+    btnMlCancel.addEventListener('click', () => {
+      hideModelLoading(false);
+      tracker.stop();
+    });
+  }
 
   // Game state
   let selectedPlaneId = PLANE_TYPES[0].id;
@@ -3520,6 +3575,17 @@
     onStatus(state, label, detail) {
       btnCamera.dataset.state = state;
       camLabel.textContent = label;
+      if (state === 'loading') {
+        if (String(label).indexOf('模型') !== -1) {
+          showModelLoading('正在加载 AI 手势识别模型…', '首次下载并初始化约需 3–8 秒，请稍候', 28, 94);
+        } else {
+          showModelLoading('正在启动摄像头…', '请在弹窗中允许访问前置摄像头', 8, 26);
+        }
+      } else if (state === 'ready') {
+        hideModelLoading(true);
+      } else {
+        hideModelLoading(false);
+      }
       if (state === 'error' && detail) {
         showStuntToast(detail);
       }
@@ -4473,6 +4539,11 @@
     }
 
     // Stunt toast auto-hide timer
+    if (mlActive && mlProgress < mlTarget) {
+      const gap = mlTarget - mlProgress;
+      mlProgress = Math.min(mlTarget, mlProgress + Math.max(2.2, gap * 0.42) * dt);
+      renderModelLoading(mlProgress);
+    }
     if (stuntToastTimer > 0) {
       stuntToastTimer = Math.max(0, stuntToastTimer - dt);
       if (stuntToastTimer <= 0 && stuntToast) stuntToast.hidden = true;

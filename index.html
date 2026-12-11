@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <title>2026 珠海航展 · 手势空中表演</title>
-  <link rel="stylesheet" href="./src/style.css?v=39">
+  <link rel="stylesheet" href="./src/style.css?v=40">
 </head>
 <body>
   <canvas id="scene-canvas"></canvas>
@@ -148,6 +148,25 @@
     <div id="edge-gate-guide" class="edge-gate-guide" hidden>
       <div id="edge-gate-arrow" class="edge-gate-arrow" aria-hidden="true"></div>
       <span id="edge-gate-dist" class="edge-gate-dist">48m</span>
+    </div>
+
+    <!-- Hand-Tracking Model Loading Progress Overlay -->
+    <div id="model-loading-overlay" class="model-loading-overlay" hidden role="status" aria-live="polite">
+      <div class="model-loading-card">
+        <div class="ml-ring-wrap">
+          <svg class="ml-ring-svg" viewBox="0 0 88 88" aria-hidden="true">
+            <circle class="ml-ring-bg" cx="44" cy="44" r="37"></circle>
+            <circle id="ml-ring-arc" class="ml-ring-arc" cx="44" cy="44" r="37"></circle>
+          </svg>
+          <span id="ml-pct" class="ml-pct">0%</span>
+        </div>
+        <div id="ml-title" class="ml-title">正在启动摄像头…</div>
+        <div id="ml-sub" class="ml-sub">首次加载 AI 手势模型约需 3–8 秒，请稍候</div>
+        <div class="ml-bar-track">
+          <div id="ml-bar-fill" class="ml-bar-fill"></div>
+        </div>
+        <button id="btn-ml-cancel" class="ml-cancel-btn" type="button">取消 · 改用触控/鼠标</button>
+      </div>
     </div>
 
     <!-- Pre-Takeoff Tower Countdown Overlay (3-2-1-GO) -->
@@ -428,6 +447,6 @@
   <script src="./src/hand-3d.js?v=38"></script>
   <script src="./src/hand-tracker.js?v=38"></script>
   <script src="./src/leaderboard.js?v=38"></script>
-  <script src="./src/app.js?v=39"></script>
+  <script src="./src/app.js?v=40"></script>
 </body>
 </html>

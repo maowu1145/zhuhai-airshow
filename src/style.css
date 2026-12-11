@@ -2270,6 +2270,130 @@ body {
   color: var(--ink);
 }
 
+/* Hand-Tracking Model Loading Progress Overlay */
+.model-loading-overlay {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  pointer-events: auto;
+  z-index: 56;
+}
+
+.model-loading-card {
+  width: min(320px, 88vw);
+  padding: 24px 22px 20px;
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow: 0 22px 54px rgba(15, 23, 42, 0.22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.ml-ring-wrap {
+  position: relative;
+  width: 82px;
+  height: 82px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+
+.ml-ring-svg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.ml-ring-bg {
+  fill: none;
+  stroke: rgba(14, 165, 233, 0.16);
+  stroke-width: 6;
+}
+
+.ml-ring-arc {
+  fill: none;
+  stroke: #0ea5e9;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 232.5;
+  stroke-dashoffset: 232.5;
+  transition: stroke-dashoffset 0.22s ease;
+}
+
+.ml-pct {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ml-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ml-sub {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.ml-bar-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.ml-bar-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #0284c7, #34d399);
+  transition: width 0.22s ease;
+}
+
+.ml-cancel-btn {
+  margin-top: 4px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: rgba(15, 23, 42, 0.05);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ml-cancel-btn:hover {
+  background: rgba(15, 23, 42, 0.1);
+  color: var(--ink);
+}
+
 /* Pre-Takeoff Tower Countdown Overlay (3-2-1-GO) */
 .countdown-overlay {
   position: fixed;
