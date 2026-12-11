@@ -1394,9 +1394,30 @@
     return SHOW_COURSES.find((c) => c.id === selectedCourseId) || SHOW_COURSES[0];
   }
 
+  function disposeHoopGroup(group) {
+    if (!group) return;
+    group.traverse((obj) => {
+      if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+        obj.geometry.dispose();
+      }
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => {
+          if (!m) return;
+          if (m.map && m.map !== gateHaloTex && m.map !== gateApertureTex && typeof m.map.dispose === 'function') {
+            m.map.dispose();
+          }
+          if (typeof m.dispose === 'function') m.dispose();
+        });
+      }
+    });
+  }
+
   function rebuildCourseHoops() {
     while (hoopsGroup.children.length > 0) {
-      hoopsGroup.remove(hoopsGroup.children[0]);
+      const child = hoopsGroup.children[0];
+      hoopsGroup.remove(child);
+      disposeHoopGroup(child);
     }
     hoops = [];
 
@@ -1641,9 +1662,27 @@
     return getPlaneSpec().parkY || 0.62;
   }
 
+  function disposePlaneOverlays(root) {
+    if (!root || !root.children) return;
+    // Skip children[0] (modelSlot holding cached GLB clone) to preserve shared GLB geometries/textures
+    for (let i = 1; i < root.children.length; i += 1) {
+      root.children[i].traverse((obj) => {
+        if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+          obj.geometry.dispose();
+        }
+        if (obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => {
+            if (m && typeof m.dispose === 'function') m.dispose();
+          });
+        }
+      });
+    }
+  }
+
   function rebuildWingmen() {
-    if (wingmanLeft) { scene.remove(wingmanLeft); wingmanLeft = null; }
-    if (wingmanRight) { scene.remove(wingmanRight); wingmanRight = null; }
+    if (wingmanLeft) { scene.remove(wingmanLeft); disposePlaneOverlays(wingmanLeft); wingmanLeft = null; }
+    if (wingmanRight) { scene.remove(wingmanRight); disposePlaneOverlays(wingmanRight); wingmanRight = null; }
     if (!formationEnabled) return;
     wingmanLeft = buildPlaneMesh(selectedPlaneId);
     wingmanRight = buildPlaneMesh(selectedPlaneId);
@@ -1668,9 +1707,12 @@
   }
 
   function setPlaneType(id) {
-    if (phase === 'takeoff' || phase === 'climbing' || phase === 'flying') return;
+    if (phase === 'countdown' || phase === 'takeoff' || phase === 'climbing' || phase === 'flying') return;
     selectedPlaneId = id;
-    if (planeMesh) scene.remove(planeMesh);
+    if (planeMesh) {
+      scene.remove(planeMesh);
+      disposePlaneOverlays(planeMesh);
+    }
     planeMesh = buildPlaneMesh(id);
     LAUNCH_POS.y = getParkY();
     if (phase === 'ready') flight.y = LAUNCH_POS.y;
@@ -1744,6 +1786,7 @@
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     renderer.shadowMap.enabled = cfg.shadows;
     sunLight.castShadow = cfg.shadows;
+    document.body.classList.toggle('quality-low', cfg.id === 'low');
 
     for (let i = 0; i < clouds.length; i += 1) {
       clouds[i].visible = (i % cfg.cloudSkip === 0);
@@ -2895,6 +2938,7 @@
   let spotterRecChunks = [];
   let spotterRecStart = 0;
   let spotterVideoUrl = '';
+  let spotterVideoExt = 'webm';
   let spotterShotCount = 0;
   let spotterClenchOpenTime = 0;
   let spotterClenchCooldown = 0;
@@ -3118,7 +3162,8 @@
       };
       spotterRecorder.onstop = () => {
         const silentCancel = Boolean(spotterRecorder && spotterRecorder._silentCancel);
-        const blobType = chosenMime || 'video/webm';
+        const blobType = chosenMime || (spotterRecorder && spotterRecorder.mimeType) || 'video/webm';
+        spotterVideoExt = blobType.indexOf('mp4') !== -1 ? 'mp4' : 'webm';
         if (!silentCancel && spotterRecChunks.length > 0) {
           const blob = new Blob(spotterRecChunks, { type: blobType });
           if (spotterVideoUrl) URL.revokeObjectURL(spotterVideoUrl);
@@ -3228,7 +3273,7 @@
       if (!spotterVideoUrl) return;
       const a = document.createElement('a');
       a.href = spotterVideoUrl;
-      a.download = `zhuhai-airshow-2026-${getPlaneSpec().id}-video.webm`;
+      a.download = `zhuhai-airshow-2026-${getPlaneSpec().id}-video.${spotterVideoExt}`;
       a.click();
     });
   }

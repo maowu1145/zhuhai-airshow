@@ -136,7 +136,11 @@
     async start() {
       if (this.active) return;
 
-      // Low-version WebView capability check before touching camera / Worker APIs
+      // Low-version WebView & HTTPS secure-context capability check before touching camera / Worker APIs
+      if (typeof window !== 'undefined' && window.isSecureContext === false) {
+        this.onStatus('error', '需 HTTPS 才能开摄像头');
+        return;
+      }
       if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
         this.onStatus('error', '当前环境不支持摄像头');
         return;
@@ -163,13 +167,33 @@
           await playPromise;
         }
       } catch (err) {
+        if (this.stream) {
+          this.stream.getTracks().forEach((t) => t.stop());
+          this.stream = null;
+        }
+        if (this.video) this.video.srcObject = null;
         this.onStatus('error', '无法访问摄像头');
         throw err;
       }
 
       if (!this.worker) {
         this.onStatus('loading', '加载手势模型...');
-        await this.initWorker();
+        try {
+          await this.initWorker();
+        } catch (err) {
+          // Release camera stream cleanly if WASM worker fails to initialize
+          if (this.stream) {
+            this.stream.getTracks().forEach((t) => t.stop());
+            this.stream = null;
+          }
+          if (this.video) this.video.srcObject = null;
+          if (this.worker) {
+            try { this.worker.terminate(); } catch (_) {}
+            this.worker = null;
+            this.workerReady = false;
+          }
+          throw err;
+        }
       }
 
       this.active = true;
