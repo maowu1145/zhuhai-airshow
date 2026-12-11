@@ -148,9 +148,138 @@
   const smokePill = document.getElementById('smoke-pill');
   const sonicFlash = document.getElementById('sonic-flash');
   const finaleCard = document.getElementById('finale-card');
+  const finaleCrest = document.getElementById('finale-crest');
   const finaleEyebrow = document.getElementById('finale-eyebrow');
   const finaleRank = document.getElementById('finale-rank');
+  const finalePraise = document.getElementById('finale-praise');
   const finaleBadges = document.getElementById('finale-badges');
+  const confettiCanvas = document.getElementById('confetti-canvas');
+  const confettiCtx = confettiCanvas ? confettiCanvas.getContext('2d') : null;
+  let confettiParticles = [];
+  let confettiTimers = [];
+
+  function clearCelebrationParticles() {
+    confettiParticles = [];
+    confettiTimers.forEach((id) => clearTimeout(id));
+    confettiTimers = [];
+    if (confettiCtx && confettiCanvas) {
+      confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+    }
+  }
+
+  function resizeConfettiCanvas() {
+    if (!confettiCanvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    confettiCanvas.width = Math.floor(window.innerWidth * dpr);
+    confettiCanvas.height = Math.floor(window.innerHeight * dpr);
+    if (confettiCtx) confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resizeConfettiCanvas();
+  window.addEventListener('resize', resizeConfettiCanvas);
+
+  function spawnConfettiCannon(originX, originY, dirX, count) {
+    const colors = ['#fb7185', '#fbbf24', '#38bdf8', '#34d399', '#fb923c', '#ffffff', '#a78bfa'];
+    for (let i = 0; i < count; i += 1) {
+      const spread = (Math.random() - 0.5) * 0.95;
+      const baseAngle = dirX > 0 ? -Math.PI * 0.34 : -Math.PI * 0.66;
+      const ang = baseAngle + spread;
+      const speed = 360 + Math.random() * 520;
+      confettiParticles.push({
+        kind: 'confetti',
+        x: originX,
+        y: originY,
+        vx: Math.cos(ang) * speed,
+        vy: Math.sin(ang) * speed - 120,
+        w: 6 + Math.random() * 6,
+        h: 4 + Math.random() * 4,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 12,
+        color: colors[i % colors.length],
+        life: 0,
+        maxLife: 2.6 + Math.random() * 1.4,
+      });
+    }
+  }
+
+  function spawnSkyFirework(cx, cy, count) {
+    const palettes = [
+      ['#fde047', '#f59e0b', '#ffffff'],
+      ['#38bdf8', '#7dd3fc', '#ffffff'],
+      ['#fb7185', '#fda4af', '#fef08a'],
+    ];
+    const pal = palettes[Math.floor(Math.random() * palettes.length)];
+    for (let i = 0; i < count; i += 1) {
+      const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.14;
+      const speed = 90 + Math.random() * 210;
+      confettiParticles.push({
+        kind: 'spark',
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * speed,
+        vy: Math.sin(ang) * speed,
+        r: 2.2 + Math.random() * 2.4,
+        color: pal[i % pal.length],
+        life: 0,
+        maxLife: 0.95 + Math.random() * 0.55,
+      });
+    }
+  }
+
+  function launchCelebrationParticles(isAllClear) {
+    clearCelebrationParticles();
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    // Twin celebratory airshow confetti cannons from lower corners
+    spawnConfettiCannon(w * 0.08, h * 0.88, 1, isAllClear ? 58 : 34);
+    spawnConfettiCannon(w * 0.92, h * 0.88, -1, isAllClear ? 58 : 34);
+    // Staggered sky firework bursts around upper sky
+    confettiTimers.push(setTimeout(() => spawnSkyFirework(w * 0.24, h * 0.24, 34), 200));
+    confettiTimers.push(setTimeout(() => spawnSkyFirework(w * 0.76, h * 0.22, 34), 480));
+    if (isAllClear) {
+      confettiTimers.push(setTimeout(() => spawnSkyFirework(w * 0.50, h * 0.16, 44), 820));
+    }
+  }
+
+  function stepCelebrationParticles(dt) {
+    if (!confettiCtx || !confettiCanvas || confettiParticles.length === 0) return;
+    confettiCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    for (let i = confettiParticles.length - 1; i >= 0; i -= 1) {
+      const p = confettiParticles[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        confettiParticles.splice(i, 1);
+        continue;
+      }
+      const alpha = Math.max(0, 1 - Math.pow(p.life / p.maxLife, 1.8));
+      if (p.kind === 'confetti') {
+        p.vx *= Math.pow(0.45, dt);
+        p.vy += 460 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vrot * dt;
+        confettiCtx.save();
+        confettiCtx.globalAlpha = alpha;
+        confettiCtx.translate(p.x, p.y);
+        confettiCtx.rotate(p.rot);
+        confettiCtx.fillStyle = p.color;
+        const flip = Math.cos(p.life * 9 + i);
+        confettiCtx.fillRect(-p.w * 0.5, -p.h * 0.5 * flip, p.w, Math.max(1.5, Math.abs(p.h * flip)));
+        confettiCtx.restore();
+      } else {
+        p.vx *= Math.pow(0.18, dt);
+        p.vy = p.vy * Math.pow(0.18, dt) + 120 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        confettiCtx.save();
+        confettiCtx.globalAlpha = alpha;
+        confettiCtx.fillStyle = p.color;
+        confettiCtx.beginPath();
+        confettiCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        confettiCtx.fill();
+        confettiCtx.restore();
+      }
+    }
+  }
   const stuntToast = document.getElementById('stunt-toast');
   const edgeGateGuide = document.getElementById('edge-gate-guide');
   const edgeGateArrow = document.getElementById('edge-gate-arrow');
@@ -2129,6 +2258,8 @@
       stopSpotterRecording(true);
     }
     finaleCard.hidden = true;
+    finaleCard.classList.remove('celebrating', 'is-crash');
+    clearCelebrationParticles();
     if (replayDock) replayDock.hidden = true;
     autoFsCountdown = 0;
     if (btnToggleCardLabel) btnToggleCardLabel.textContent = '全屏欣赏表演';
@@ -2401,17 +2532,23 @@
     const plane = getPlaneSpec();
     const dist = Math.max(0, -flight.z);
     const totalH = hoops.length || 1;
+    const ratio = hoopsPassed / totalH;
+    const isAllClear = !crashed && hoopsPassed >= totalH && totalH > 0;
     if (!crashed) {
       saveCourseRecord(course.id, hoopsPassed);
       renderCoursePicker();
-      if (sound) sound.playFinale();
+      if (sound && sound.playVictoryCelebration) {
+        sound.playVictoryCelebration(isAllClear);
+      } else if (sound) {
+        sound.playFinale();
+      }
+      launchCelebrationParticles(isAllClear);
     } else {
       camShake = 0.5;
       triggerCrashBurst(flight.x, flight.y, flight.z);
       if (sound) sound.playCrash();
     }
-    const ratio = hoopsPassed / totalH;
-    if (!crashed && hoopsPassed >= totalH && totalH > 0) {
+    if (isAllClear) {
       if (!earnedStunts.includes('满环王牌')) earnedStunts.push('满环王牌');
       if (sound) sound.playCrowdCheer();
     }
@@ -2420,19 +2557,35 @@
     }
 
     let rank = '云端见习飞行员';
+    let praise = '顺利完赛！稳稳驾驭战机，越飞越有范儿！';
     if (crashed) {
       rank = flight.x > 26 ? '海面迫降失败' : '触地坠毁';
-    } else if (ratio >= 0.85) {
+      praise = '差一点点！再握拳起飞一次，蓝天等你征服！';
+    } else if (isAllClear) {
       rank = '金湾王牌飞行员';
-    } else if (ratio >= 0.5) {
+      praise = '太棒了！全环完美通关，全场观众都在为你欢呼！';
+    } else if (ratio >= 0.65) {
       rank = '蓝天领航员';
+      praise = '太厉害了！动作行云流水，离全环王牌只差一步！';
     } else if (hoopsPassed >= 1) {
       rank = '航展特技飞行员';
+      praise = '干得漂亮！已经掌握空战节奏，再冲一局更高分！';
+    }
+
+    finaleCard.classList.toggle('celebrating', !crashed);
+    finaleCard.classList.toggle('is-crash', Boolean(crashed));
+    if (finaleCrest) {
+      finaleCrest.hidden = Boolean(crashed);
+      finaleCrest.textContent = isAllClear ? '🏆' : '🎉';
+    }
+    if (finalePraise) {
+      finalePraise.hidden = false;
+      finalePraise.textContent = praise;
     }
 
     finaleEyebrow.textContent = crashed
       ? `${course.name} · ${plane.name} · 飞行中止`
-      : `${course.name}（${course.starText}）· ${plane.name}`;
+      : (isAllClear ? `✦ 挑战完美通关 · ${course.name} · ${plane.name}` : `🎉 挑战完成 · ${course.name} · ${plane.name}`);
     finaleRank.textContent = rank;
     if (finaleBadges) {
       if (earnedStunts.length > 0) {
@@ -3140,6 +3293,8 @@
     hudReplay.hidden = true;
     hudFlight.hidden = true;
     finaleCard.hidden = true;
+    finaleCard.classList.remove('celebrating', 'is-crash');
+    clearCelebrationParticles();
     if (replayDock) replayDock.hidden = true;
     tutorialDock.hidden = true;
     attitudeHud.hidden = true;
@@ -3499,6 +3654,8 @@
       autoFsCountdown = 0;
       if (btnToggleCardLabel) btnToggleCardLabel.textContent = '全屏欣赏表演';
       finaleCard.hidden = true;
+    finaleCard.classList.remove('celebrating', 'is-crash');
+    clearCelebrationParticles();
       replayDock.hidden = false;
     });
     btnShowCard.addEventListener('click', () => {
@@ -4405,6 +4562,8 @@
         }
         if (autoFsCountdown <= 0) {
           finaleCard.hidden = true;
+    finaleCard.classList.remove('celebrating', 'is-crash');
+    clearCelebrationParticles();
           if (replayDock) replayDock.hidden = false;
         }
       }
@@ -4594,7 +4753,8 @@
       }
     }
 
-    // Stunt toast auto-hide timer
+    // Stunt toast & celebration particles animation
+    stepCelebrationParticles(dt);
     if (mlActive && mlProgress < mlTarget) {
       const gap = mlTarget - mlProgress;
       mlProgress = Math.min(mlTarget, mlProgress + Math.max(2.2, gap * 0.42) * dt);

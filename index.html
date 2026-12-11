@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <title>2026 珠海航展 · 手势空中表演</title>
-  <link rel="stylesheet" href="./src/style.css?v=45">
+  <link rel="stylesheet" href="./src/style.css?v=46">
 </head>
 <body>
   <canvas id="scene-canvas"></canvas>
@@ -184,10 +184,15 @@
     <!-- Minimalist Aerobatic Stunt Toast -->
     <div id="stunt-toast" class="stunt-toast" hidden>✦ 完美桶滚</div>
 
+    <!-- Celebratory Fireworks & Confetti Particle Layer -->
+    <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
     <!-- Finale Glass Card -->
     <section id="finale-card" class="finale-card" hidden>
+      <div id="finale-crest" class="finale-crest" hidden>🏆</div>
       <div id="finale-eyebrow" class="finale-eyebrow">珠海航展 · 表演圆满完成</div>
       <h2 id="finale-rank" class="finale-rank">蓝天领航员</h2>
+      <p id="finale-praise" class="finale-praise" hidden>太棒了！全场观众都在为你欢呼！</p>
       <div id="finale-badges" class="finale-badges" hidden></div>
       <div class="finale-stats">
         <div class="stat">
@@ -447,13 +452,13 @@
   <script src="https://s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js"></script>
   <script src="./assets/three.min.js"></script>
   <script src="./assets/GLTFLoader.js"></script>
-  <script src="./src/sound.js?v=38"></script>
+  <script src="./src/sound.js?v=46"></script>
   <script src="./src/world-props.js?v=38"></script>
   <script src="./src/planes.js?v=38"></script>
   <script src="./src/spotter-mode.js?v=38"></script>
   <script src="./src/hand-3d.js?v=38"></script>
   <script src="./src/hand-tracker.js?v=38"></script>
   <script src="./src/leaderboard.js?v=38"></script>
-  <script src="./src/app.js?v=45"></script>
+  <script src="./src/app.js?v=46"></script>
 </body>
 </html>

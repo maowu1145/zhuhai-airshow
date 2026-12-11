@@ -2296,6 +2296,90 @@ body {
   color: var(--ink);
 }
 
+/* Celebratory Confetti & Fireworks Canvas Overlay */
+.confetti-canvas {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 48;
+}
+
+/* Emotional-Value Victory Finale Card Celebration Styling */
+.finale-card.celebrating {
+  border-color: rgba(251, 191, 36, 0.72);
+  box-shadow: 0 26px 64px rgba(15, 23, 42, 0.24), 0 0 0 3px rgba(251, 191, 36, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  animation: finalePopIn 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+}
+
+.finale-card.celebrating::after {
+  content: "";
+  position: absolute;
+  top: -30%;
+  left: -80%;
+  width: 55%;
+  height: 160%;
+  background: linear-gradient(110deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.45) 50%, rgba(255,255,255,0) 100%);
+  transform: skewX(-20deg);
+  pointer-events: none;
+  animation: cardShimmer 1.35s ease-out 0.25s 1;
+}
+
+@keyframes finalePopIn {
+  0% { opacity: 0; transform: translate(-50%, -44%) scale(0.86); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+@keyframes cardShimmer {
+  0% { left: -80%; }
+  100% { left: 150%; }
+}
+
+.finale-crest {
+  width: 56px;
+  height: 56px;
+  margin: -6px auto 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fef08a, #f59e0b);
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.42), 0 0 0 6px rgba(251, 191, 36, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  line-height: 1;
+  animation: crestBounce 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes crestBounce {
+  0% { transform: scale(0.3) rotate(-18deg); }
+  60% { transform: scale(1.16) rotate(6deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.finale-praise {
+  margin: 4px 0 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(254, 243, 199, 0.85), rgba(224, 242, 254, 0.85));
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  color: #92400e;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.finale-card.is-crash .finale-praise {
+  background: rgba(241, 245, 249, 0.85);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #475569;
+}
+
 /* Live Runway Takeoff Fist-Throttle Cue */
 .takeoff-fist-guide {
   position: fixed;

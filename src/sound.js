@@ -342,6 +342,71 @@
       nGain.connect(this.masterGain);
       src.start(now);
     }
+
+    // Celebratory fireworks pop + glittering sparkle crackles + triumphant ascending fanfare!
+    playVictoryCelebration(isAllClear) {
+      if (!this.enabled) return;
+      this.ensure();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+
+      const triggerPop = (delay, pitchScale) => {
+        const t0 = now + delay;
+        // Crisp confetti cannon / firework launch thump
+        const osc = this.ctx.createOscillator();
+        const oGain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(190 * pitchScale, t0);
+        osc.frequency.exponentialRampToValueAtTime(52, t0 + 0.16);
+        oGain.gain.setValueAtTime(0.22, t0);
+        oGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.19);
+        osc.connect(oGain);
+        oGain.connect(this.masterGain);
+        osc.start(t0);
+        osc.stop(t0 + 0.21);
+
+        // High-frequency glittering firework crackle burst
+        const dur = 0.55;
+        const bufLen = Math.floor(this.ctx.sampleRate * dur);
+        const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufLen; i += 1) {
+          const env = Math.pow(1 - i / bufLen, 1.8);
+          const crackle = Math.random() > 0.86 ? 1.0 : 0.22;
+          data[i] = (Math.random() * 2 - 1) * env * crackle;
+        }
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const flt = this.ctx.createBiquadFilter();
+        flt.type = 'bandpass';
+        flt.frequency.setValueAtTime(3200 * pitchScale, t0);
+        flt.Q.setValueAtTime(1.1, t0);
+        const nGain = this.ctx.createGain();
+        nGain.gain.setValueAtTime(0.18, t0);
+        nGain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        src.connect(flt);
+        flt.connect(nGain);
+        nGain.connect(this.masterGain);
+        src.start(t0);
+      };
+
+      // Staggered confetti cannon + sky firework pops
+      triggerPop(0.02, 1.0);
+      triggerPop(0.24, 1.18);
+      if (isAllClear) {
+        triggerPop(0.54, 0.92);
+        triggerPop(0.86, 1.28);
+      }
+
+      // Uplifting triumphant major-9th celebration fanfare
+      const notes = isAllClear
+        ? [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51]
+        : [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, i) => {
+        this.playTone(freq, 0.42, 0.095, 'triangle', 0.06 + i * 0.075);
+        this.playTone(freq * 2, 0.28, 0.032, 'sine', 0.08 + i * 0.075);
+      });
+    }
   }
 
   global.AirshowSound = AirshowSound;
