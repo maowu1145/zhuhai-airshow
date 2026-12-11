@@ -203,6 +203,10 @@
   const takeoffCue = document.getElementById('takeoff-cue');
   const takeoffCueIcon = document.getElementById('takeoff-cue-icon');
   const takeoffCueText = document.getElementById('takeoff-cue-text');
+  const takeoffFistGuide = document.getElementById('takeoff-fist-guide');
+  const tfgIcon = document.getElementById('tfg-icon');
+  const tfgTitle = document.getElementById('tfg-title');
+  const tfgBarFill = document.getElementById('tfg-bar-fill');
   const coursePicker = document.getElementById('course-picker');
   const planePicker = document.getElementById('plane-picker');
   const hintText = document.getElementById('hint-text');
@@ -2099,6 +2103,10 @@
     if (hudSpotter) hudSpotter.hidden = true;
     if (spotterViewfinder) spotterViewfinder.hidden = true;
     if (spotterDock) spotterDock.hidden = true;
+    if (takeoffFistGuide) {
+      takeoffFistGuide.hidden = true;
+      takeoffFistGuide.classList.remove('throttling');
+    }
     if (countdownOverlay) {
       countdownOverlay.hidden = true;
       countdownOverlay.classList.remove('is-go', 'go-fade');
@@ -2228,6 +2236,13 @@
     hudLaunching.hidden = false;
     launchLabel.textContent = '跑道滑跑加速 · 握紧拳头推满油门';
     launchProgress.style.width = '0%';
+    if (takeoffFistGuide) {
+      takeoffFistGuide.hidden = false;
+      takeoffFistGuide.classList.remove('throttling');
+      if (tfgIcon) tfgIcon.textContent = tracker.active ? '✊' : '🚀';
+      if (tfgTitle) tfgTitle.textContent = tracker.active ? '保持握拳 · 推满加力起飞！' : (isTouchDevice ? '长按屏幕 · 推满加力起飞！' : '按住 Shift / 空格 · 推满加力起飞！');
+      if (tfgBarFill) tfgBarFill.style.width = '12%';
+    }
     hudFlight.hidden = true;
     attitudeHud.hidden = false;
     attitudeRing.classList.add('locked');
@@ -4020,6 +4035,18 @@
       }
       // Runway throttle-up roll: clenching fist (or holding mouse/Shift) accelerates down the runway!
       const throttle = Math.max(steer.fistGrip, steer.pointerDown || steer.keyBoost ? 1 : 0);
+      if (takeoffFistGuide) {
+        const pct = Math.min(100, Math.round((takeoffSpeed / LIFTOFF_SPEED) * 100));
+        takeoffFistGuide.classList.toggle('throttling', throttle > 0.25);
+        if (tfgBarFill) tfgBarFill.style.width = `${pct}%`;
+        if (tfgTitle) {
+          if (tracker.active) {
+            tfgTitle.textContent = throttle > 0.25 ? `全加力滑跑中 · ${pct}%` : '✊ 请握紧拳头 · 加速起飞！';
+          } else {
+            tfgTitle.textContent = throttle > 0.25 ? `全加力滑跑中 · ${pct}%` : (isTouchDevice ? '长按屏幕 · 加速起飞！' : '按住 Shift / 空格 · 加速起飞！');
+          }
+        }
+      }
       if (throttle > 0.12) {
         // Stronger fist grip -> faster acceleration down the runway
         takeoffSpeed += (6.5 + throttle * 14.5) * dt;
@@ -4062,6 +4089,7 @@
         resetToLaunch();
       }
     } else if (phase === 'climbing') {
+      if (takeoffFistGuide) takeoffFistGuide.hidden = true;
       // Smooth autonomous 1.1s climb after liftoff before handing control to player's hand
       climbElapsed += dt;
       const pct = Math.min(1, climbElapsed / CLIMB_DURATION);
@@ -4551,6 +4579,7 @@
       } else if (phase === 'flying') {
         abPower = Math.max(0.45, Math.max(steer.fistGrip, steer.keyBoost ? 1 : 0));
       } else if (phase === 'climbing') {
+      if (takeoffFistGuide) takeoffFistGuide.hidden = true;
         abPower = 0.55;
       } else {
         abPower = 0.32;

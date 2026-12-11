@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <title>2026 珠海航展 · 手势空中表演</title>
-  <link rel="stylesheet" href="./src/style.css?v=41">
+  <link rel="stylesheet" href="./src/style.css?v=42">
 </head>
 <body>
   <canvas id="scene-canvas"></canvas>
@@ -239,6 +239,15 @@
       </div>
     </div>
 
+    <!-- Live Runway Takeoff Fist-Throttle Cue (visible during takeoff roll until liftoff) -->
+    <div id="takeoff-fist-guide" class="takeoff-fist-guide" hidden>
+      <span id="tfg-icon" class="tfg-icon" aria-hidden="true">✊</span>
+      <div class="tfg-body">
+        <div id="tfg-title" class="tfg-title">握紧拳头 · 推满加力起飞！</div>
+        <div class="tfg-bar-track"><div id="tfg-bar-fill" class="tfg-bar-fill"></div></div>
+      </div>
+    </div>
+
     <!-- Centered Big-Gesture & Big-Arrow 3-Step Tutorial Hero Overlay -->
     <div id="tut-hero-overlay" class="tut-hero-overlay" hidden>
       <div id="tut-hero-step" class="tut-hero-step">起飞前教学 · 1 / 3</div>
@@ -445,6 +454,6 @@
   <script src="./src/hand-3d.js?v=38"></script>
   <script src="./src/hand-tracker.js?v=38"></script>
   <script src="./src/leaderboard.js?v=38"></script>
-  <script src="./src/app.js?v=41"></script>
+  <script src="./src/app.js?v=42"></script>
 </body>
 </html>
