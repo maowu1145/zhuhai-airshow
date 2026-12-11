@@ -324,6 +324,7 @@
   let climbElapsed = 0;
   let controlBlend = 0;
   let timeLeft = SHOW_DURATION;
+  let courseEndTimer = -1;
   let hoopsPassed = 0;
   let smokeSeconds = 0;
   let smokeActive = false;
@@ -2080,6 +2081,7 @@
     climbElapsed = 0;
     controlBlend = 0;
     timeLeft = SHOW_DURATION;
+    courseEndTimer = -1;
     smokeSeconds = 0;
     smokeActive = false;
     steer.bank = 0;
@@ -2226,6 +2228,7 @@
     climbElapsed = 0;
     controlBlend = 0;
     timeLeft = course.duration;
+    courseEndTimer = -1;
     hoopsPassed = 0;
     smokeSeconds = 0;
     runGestureFrames = 0;
@@ -4131,8 +4134,18 @@
       distanceVal.textContent = Math.max(0, -flight.z).toFixed(1);
       speedVal.textContent = String(Math.round(flight.speed));
 
-      if (crashed) {
+      if (crashed && courseEndTimer < 0) {
         finishShow(true);
+      }
+      // After challenge completion (final ~1.6s), flying to the ground is a smooth landing — never a crash!
+      if (courseEndTimer >= 0) {
+        const landY = getParkY();
+        if (flight.y <= landY + 0.08) {
+          flight.y = landY;
+          flight.vy = 0;
+          flight.pitch *= Math.pow(0.06, dt);
+          flight.roll *= Math.pow(0.06, dt);
+        }
       }
 
       // Update fist-boost ring & badge
@@ -4352,6 +4365,25 @@
       } else {
         hoopDirWrap.hidden = true;
         if (edgeGateGuide) edgeGateGuide.hidden = true;
+      }
+
+      // Auto-finish within ~1.6s once player clears all gates or flies past the final gate!
+      if (phase === 'flying' && courseEndTimer < 0 && hoops.length > 0) {
+        const lastHoop = hoops[hoops.length - 1];
+        if (hoopsPassed >= hoops.length || flight.z < lastHoop.cfg.z - 8) {
+          courseEndTimer = 1.6;
+          timeLeft = Math.min(timeLeft, 1.6);
+          attitudeCaption.textContent = hoopsPassed >= hoops.length
+            ? '✦ 全环通关！即将进入地面观众回放…'
+            : '✓ 已飞越终点门！即将结算成绩…';
+          showStuntToast(hoopsPassed >= hoops.length ? '✦ 全环通关！拉烟致意中…' : '✓ 冲过终点！即将进入回放');
+        }
+      }
+      if (phase === 'flying' && courseEndTimer >= 0) {
+        courseEndTimer -= dt;
+        if (courseEndTimer <= 0) {
+          finishShow(false);
+        }
       }
 
       if (phase === 'flying' && timeLeft <= 0) {
