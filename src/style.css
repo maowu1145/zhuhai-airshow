@@ -2270,6 +2270,177 @@ body {
   color: var(--ink);
 }
 
+/* Centered Big-Gesture & Big-Arrow 3-Step Tutorial Hero Overlay */
+.tut-hero-overlay {
+  position: fixed;
+  top: 44%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(360px, 88vw);
+  padding: 22px 24px 20px;
+  border-radius: 28px;
+  background: rgba(15, 23, 42, 0.58);
+  border: 1.5px solid rgba(255, 255, 255, 0.30);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 22px 56px rgba(15, 23, 42, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 38;
+}
+
+.tut-hero-step {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #7dd3fc;
+  text-transform: uppercase;
+}
+
+.tut-hero-stage {
+  position: relative;
+  width: 210px;
+  height: 176px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 2px 0;
+}
+
+.tut-hero-stage.compact {
+  height: 112px;
+}
+
+.tut-hero-gesture {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: rgba(56, 189, 248, 0.18);
+  border: 2px solid rgba(125, 211, 252, 0.65);
+  box-shadow: 0 0 28px rgba(56, 189, 248, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 46px;
+  line-height: 1;
+}
+
+.tut-hero-gesture.mode-steer {
+  animation: tutHandFloat 2.2s ease-in-out infinite;
+}
+
+.tut-hero-gesture.mode-fist {
+  background: rgba(245, 158, 11, 0.20);
+  border-color: rgba(251, 191, 36, 0.8);
+  box-shadow: 0 0 32px rgba(245, 158, 11, 0.38);
+  animation: tutFistClench 1.3s ease-in-out infinite;
+}
+
+.tut-hero-gesture.mode-ok {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.85);
+  box-shadow: 0 0 32px rgba(16, 185, 129, 0.40);
+  animation: tutOkPop 1.6s ease-in-out infinite;
+}
+
+@keyframes tutHandFloat {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(0, -10px); }
+  50% { transform: translate(12px, 0); }
+  75% { transform: translate(-12px, 8px); }
+}
+
+@keyframes tutFistClench {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(0.84); }
+  70% { transform: scale(1.08); }
+}
+
+@keyframes tutOkPop {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.12) rotate(-6deg); }
+}
+
+.tut-big-arrow {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1.5px solid rgba(125, 211, 252, 0.55);
+  color: #e0f2fe;
+  font-size: 14px;
+  font-weight: 800;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.tut-big-arrow .arr-sym {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.tut-big-arrow.arrow-up { top: 0; left: 50%; transform: translateX(-50%); animation: arrPulseY 1.4s ease-in-out infinite; }
+.tut-big-arrow.arrow-down { bottom: 0; left: 50%; transform: translateX(-50%); animation: arrPulseY 1.4s ease-in-out infinite reverse; }
+.tut-big-arrow.arrow-left { left: 0; top: 50%; transform: translateY(-50%); animation: arrPulseX 1.4s ease-in-out infinite; }
+.tut-big-arrow.arrow-right { right: 0; top: 50%; transform: translateY(-50%); animation: arrPulseX 1.4s ease-in-out infinite reverse; }
+
+@keyframes arrPulseY {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+@keyframes arrPulseX {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+.tut-big-arrow.lit {
+  background: rgba(16, 185, 129, 0.88);
+  border-color: #6ee7b7;
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.55);
+  animation: none;
+}
+
+.tut-hero-title {
+  font-size: 24px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 12px rgba(15, 23, 42, 0.45);
+}
+
+.tut-hero-desc {
+  font-size: 14px;
+  font-weight: 500;
+  color: rgba(226, 232, 240, 0.92);
+  line-height: 1.45;
+}
+
+.tut-hero-track {
+  width: 82%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.tut-hero-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #34d399);
+  transition: width 0.08s linear;
+}
+
 /* Hand-Tracking Model Loading Progress Overlay */
 .model-loading-overlay {
   position: fixed;

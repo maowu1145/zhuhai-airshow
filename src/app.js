@@ -20,37 +20,34 @@
   const TUTORIAL_STEPS = [
     {
       id: 'steer4',
-      eyebrow: '起飞前操舵教学 · 1 / 4',
-      heading: '✥ 自由移动控向',
-      handDesc: '上下左右移动手掌点亮四向（旋腕还能侧身翻滚）',
-      mouseDesc: isTouchDevice ? '单指在屏幕上下左右滑动，点亮四个方向' : '上下左右移动鼠标，点亮四个方向',
+      eyebrow: '起飞前教学 · 1 / 3',
+      heading: '上下左右移动手掌',
+      gesture: '🖐',
+      modeCls: 'mode-steer',
+      handDesc: '上下左右移动手掌，点亮四周方向箭头',
+      mouseDesc: isTouchDevice ? '单指在屏幕上下左右滑动，点亮四个方向箭头' : '上下左右移动鼠标，点亮四周方向箭头',
       doneMsg: '✓ 四向控向已全部掌握！',
       check: () => tutDirs.up && tutDirs.down && tutDirs.left && tutDirs.right,
     },
     {
       id: 'fist',
-      eyebrow: '起飞前操舵教学 · 2 / 4',
-      heading: '✊ 握拳加力加速',
-      handDesc: '握紧拳头试试点亮加力尾焰（握得越紧加速越猛）',
-      mouseDesc: isTouchDevice ? '长按屏幕试试点亮加力尾焰加速' : '按住 Shift 键或鼠标左键，试试点亮加力尾焰加速',
-      doneMsg: '✓ 加速已掌握！',
+      eyebrow: '起飞前教学 · 2 / 3',
+      heading: '握紧拳头 · 加力加速',
+      gesture: '✊',
+      modeCls: 'mode-fist',
+      handDesc: '握紧拳头点亮加力尾焰（握得越紧加速越猛）',
+      mouseDesc: isTouchDevice ? '长按屏幕点亮加力尾焰加速' : '按住 Shift 键或鼠标左键，点亮加力尾焰加速',
+      doneMsg: '✓ 握拳加速已掌握！',
       check: () => Math.max(steer.fistGrip, steer.pointerDown || steer.keyBoost ? 1 : 0) > 0.45,
     },
     {
-      id: 'smoke',
-      eyebrow: '起飞前操舵教学 · 3 / 4',
-      heading: '🖐 五指张开拉彩烟',
-      handDesc: '五指充分张开试试释放三色彩烟（合拢手指即停）',
-      mouseDesc: isTouchDevice ? '长按屏幕试试释放三色彩烟（松开即停）' : '按住鼠标左键或空格键试试释放三色彩烟（松开即停）',
-      doneMsg: '✓ 三色彩烟已掌握！',
-      check: () => Boolean(steer.handSmoke || steer.pointerDown || steer.spaceDown),
-    },
-    {
       id: 'ok',
-      eyebrow: '起飞前操舵教学 · 4 / 4',
-      heading: '学会了吗？比个 👌 OK！',
-      handDesc: '记住下方 4 种特技门，比个 👌 OK 马上上跑道起飞！',
-      mouseDesc: isTouchDevice ? '记住下方 4 种特技门，点击「👌 学会了」即可起飞！' : '记住下方 4 种特技门，按空格键或点「👌 学会了」起飞！',
+      eyebrow: '起飞前教学 · 3 / 3',
+      heading: '学会了吗？比个 OK！',
+      gesture: '👌',
+      modeCls: 'mode-ok',
+      handDesc: '比出 👌 OK 手势，马上进入跑道起飞！',
+      mouseDesc: isTouchDevice ? '点击下方「👌 学会了」马上进入跑道起飞！' : '按空格键或点下方「👌 学会了」马上起飞！',
       doneMsg: '✓ 收到 👌！祝你飞行表演顺利！',
       check: () => Boolean(latestHand && latestHand.okSign),
     },
@@ -186,12 +183,20 @@
   const btnReplay = document.getElementById('btn-replay');
   const btnFormation = document.getElementById('btn-formation');
   const tutorialDock = document.getElementById('tutorial-dock');
+  const tutHeroOverlay = document.getElementById('tut-hero-overlay');
+  const tutHeroStep = document.getElementById('tut-hero-step');
+  const tutHeroStage = document.getElementById('tut-hero-stage');
+  const tutHeroGesture = document.getElementById('tut-hero-gesture');
+  const tutHeroTitle = document.getElementById('tut-hero-title');
   const tutDesc = document.getElementById('tut-desc');
-  const tutDirBadges = document.getElementById('tut-dir-badges');
-  const dirChips = Array.from(document.querySelectorAll('.dir-chip'));
+  const dirChips = [
+    document.getElementById('tut-arrow-up'),
+    document.getElementById('tut-arrow-down'),
+    document.getElementById('tut-arrow-left'),
+    document.getElementById('tut-arrow-right'),
+  ];
   const tutHoldTrack = document.getElementById('tut-hold-track');
   const tutHoldFill = document.getElementById('tut-hold-fill');
-  const tutGateLegend = document.getElementById('tut-gate-legend');
   const tutStepBtns = Array.from(document.querySelectorAll('.tut-step-btn'));
   const btnTutStart = document.getElementById('btn-tut-start');
   const bottomDock = document.getElementById('bottom-dock');
@@ -308,7 +313,7 @@
   let tutTime = 0;
   let tutHold = 0;
   let tutAdvancing = false;
-  let tutCompleted = [false, false, false, false];
+  let tutCompleted = [false, false, false];
   let tutDirs = { up: false, down: false, left: false, right: false };
   let handLostSec = 0;
   let takeoffSpeed = 0;
@@ -1864,10 +1869,10 @@
 
   applyQualityTier(activeQualityTier, false);
 
-  // Flight control sensitivity setting (default: calm 0.72x for smoother, steadier control)
+  // Flight control sensitivity setting (default: calm 0.46x for super steady, easy control)
   const SENSITIVITY_TIERS = {
-    calm: { id: 'calm', short: '手感·稳', name: '柔和 · 稳', scale: 0.72 },
-    normal: { id: 'normal', short: '手感·中', name: '标准 · 中', scale: 0.95 },
+    calm: { id: 'calm', short: '手感·稳', name: '柔和 · 稳', scale: 0.46 },
+    normal: { id: 'normal', short: '手感·中', name: '标准 · 中', scale: 0.72 },
     agile: { id: 'agile', short: '手感·敏', name: '敏捷 · 敏', scale: 1.22 },
   };
   const SENSITIVITY_ORDER = ['calm', 'normal', 'agile'];
@@ -1987,28 +1992,32 @@
   rebuildCourseHoops();
   setPlaneType(selectedPlaneId);
 
-  // --- Interactive 4-Step Pre-Flight Tutorial ---
+  // --- Interactive 3-Step Centered Big-Gesture Pre-Flight Tutorial ---
   function setTutorialStep(idx) {
     tutStep = idx;
     tutTime = 0;
     tutHold = 0;
     tutAdvancing = false;
-    tutHoldFill.style.width = '0%';
+    if (tutHoldFill) tutHoldFill.style.width = '0%';
     if (idx === 0) {
       tutDirs = { up: false, down: false, left: false, right: false };
-      dirChips.forEach((c) => c.classList.remove('lit'));
+      dirChips.forEach((c) => { if (c) c.classList.remove('lit'); });
     }
     clearRibbons();
 
     const info = TUTORIAL_STEPS[idx];
     const isSteer4 = info.id === 'steer4';
-    tutDirBadges.hidden = !isSteer4;
-    tutHoldTrack.hidden = isSteer4;
-    if (tutGateLegend) tutGateLegend.hidden = info.id !== 'ok';
+    dirChips.forEach((c) => { if (c) c.hidden = !isSteer4; });
+    if (tutHeroStage) tutHeroStage.classList.toggle('compact', !isSteer4);
+    if (tutHoldTrack) tutHoldTrack.hidden = isSteer4;
 
-    readyEyebrow.textContent = info.eyebrow;
-    readyHeading.textContent = info.heading;
-    tutDesc.textContent = tracker.active ? info.handDesc : info.mouseDesc;
+    if (tutHeroStep) tutHeroStep.textContent = info.eyebrow;
+    if (tutHeroTitle) tutHeroTitle.textContent = info.heading;
+    if (tutHeroGesture) {
+      tutHeroGesture.textContent = info.gesture || '🖐';
+      tutHeroGesture.className = `tut-hero-gesture ${info.modeCls || 'mode-steer'}`;
+    }
+    if (tutDesc) tutDesc.textContent = tracker.active ? info.handDesc : info.mouseDesc;
     btnTutStart.textContent = info.id === 'ok' ? '👌 学会了' : '跳过教学';
     tutStepBtns.forEach((b, i) => {
       b.classList.toggle('active', i === idx);
@@ -2019,10 +2028,12 @@
   function enterTutorial(stepIndex) {
     resetToLaunch();
     phase = 'tutorial';
-    tutCompleted = [false, false, false, false];
+    tutCompleted = [false, false, false];
+    hudReady.hidden = true;
     bottomDock.hidden = true;
     if (specCard) specCard.hidden = true;
     if (takeoffCue) takeoffCue.hidden = true;
+    if (tutHeroOverlay) tutHeroOverlay.hidden = false;
     tutorialDock.hidden = false;
     guideBtnLabel.textContent = '退出教学';
     playerHand3D.setVisible(false);
@@ -2033,6 +2044,7 @@
   function exitTutorial() {
     safeSetStorage('zhuhai_plane_preflight_v3', '1');
     ghostHand3D.setVisible(false);
+    if (tutHeroOverlay) tutHeroOverlay.hidden = true;
     tutorialDock.hidden = true;
     guideBtnLabel.textContent = '教学';
     readyEyebrow.textContent = 'AIRSHOW CHINA 2026 · ZHUHAI';
@@ -2103,6 +2115,7 @@
     if (replayDock) replayDock.hidden = true;
     autoFsCountdown = 0;
     if (btnToggleCardLabel) btnToggleCardLabel.textContent = '全屏欣赏表演';
+    if (tutHeroOverlay) tutHeroOverlay.hidden = true;
     tutorialDock.hidden = true;
     attitudeHud.hidden = true;
     hoopDirWrap.hidden = true;
@@ -3847,34 +3860,10 @@
       tmpGhostPos.set(0.92, 1.45, 0.55);
       tmpGhostRot.set(0.1, -0.2, 0);
       ghostHand3D.setProceduralPose('fist', wave, tmpGhostPos, tmpGhostRot, 0.95);
-    } else if (stepInfo.id === 'smoke') {
-      tmpGhostPos.set(0.92, 1.45 + Math.sin(tutTime * 2.0) * 0.08, 0.55);
-      tmpGhostRot.set(0.05, -0.2, 0);
-      ghostHand3D.setProceduralPose('spread', Math.min(1, 0.25 + wave * 0.75), tmpGhostPos, tmpGhostRot, 0.96);
     } else {
       tmpGhostPos.set(0.92, 1.45 + Math.sin(tutTime * 2.2) * 0.08, 0.55);
       tmpGhostRot.set(0.05, -0.2, 0);
       ghostHand3D.setProceduralPose('ok', Math.min(1, 0.35 + wave * 0.65), tmpGhostPos, tmpGhostRot, 0.98);
-    }
-
-    // In Step 6 (smoke tutorial), emit live billowing tri-color smoke when user spreads 5 fingers / holds Space!
-    if (planeMesh && stepInfo.id === 'smoke') {
-      const tutSmoking = Boolean(steer.handSmoke || steer.pointerDown || steer.spaceDown);
-      const spec = getPlaneSpec();
-      const span = spec.wingSpan;
-      const tailZ = spec.tailZ || 0.85;
-      planeMesh.position.set(flight.x, flight.y, flight.z);
-      planeMesh.rotation.order = 'YXZ';
-      planeMesh.rotation.set(flight.pitch, flight.yaw, flight.roll);
-      planeMesh.updateMatrixWorld();
-      tmpRight.set(1, 0, 0).applyQuaternion(planeMesh.quaternion).normalize();
-      tmpTail.set(0, -0.02, tailZ).applyMatrix4(planeMesh.matrixWorld);
-      tmpLeftWing.set(-span, -0.02, tailZ * 0.55).applyMatrix4(planeMesh.matrixWorld);
-      tmpRightWing.set(span, -0.02, tailZ * 0.55).applyMatrix4(planeMesh.matrixWorld);
-      // Drift tutorial smoke puffs softly backward along +Z so they billow behind the hovering jet
-      ribbonRed.push(tmpLeftWing, tmpRight, tutSmoking, dt);
-      ribbonGold.push(tmpTail, tmpRight, tutSmoking, dt);
-      ribbonBlue.push(tmpRightWing, tmpRight, tutSmoking, dt);
     }
 
     // Live 3D fighter jet mirrors YOUR real hand / mouse immediately so you feel every control!
