@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <title>2026 珠海航展 · 手势空中表演</title>
+  <link rel="stylesheet" href="./src/style.css?v=34">
+</head>
+<body>
+  <canvas id="scene-canvas"></canvas>
+
+  <!-- Minimalist HUD -->
+  <div class="hud">
+    <header class="top-bar">
+      <div class="top-left-group">
+        <button id="btn-camera" class="pill cam-btn" type="button" data-state="idle">
+          <span class="status-dot"></span>
+          <span id="cam-label">开启摄像头</span>
+        </button>
+        <button id="btn-calibrate" class="pill cal-trigger-btn" type="button" hidden title="重新校准手势舒适原点">校准</button>
+      </div>
+
+      <div class="center-hud">
+        <!-- Ready / Tutorial minimal title -->
+        <div id="hud-ready" class="ready-title">
+          <div class="eyebrow" id="ready-eyebrow">AIRSHOW CHINA 2026 · ZHUHAI</div>
+          <h1 id="ready-heading">珠海航展 · 空中表演</h1>
+        </div>
+
+        <!-- Runway Takeoff Roll state -->
+        <div id="hud-launching" class="launch-banner" hidden>
+          <div id="launch-label" class="launch-label">跑道滑跑加速 · 0 km/h</div>
+          <div class="launch-track">
+            <div id="launch-progress" class="launch-fill"></div>
+          </div>
+        </div>
+
+        <!-- Spotter Photography Mode Top Banner -->
+        <div id="hud-spotter" class="spotter-top-pill" hidden>
+          <span id="spotter-rec-dot" class="replay-dot" hidden></span>
+          <span id="spotter-routine-label">低空高速通场跃升 · 歼-20A</span>
+          <span id="spotter-rec-time" class="spotter-rec-time" hidden>REC 00:00</span>
+        </div>
+
+        <!-- Ground Spectator Replay Badge -->
+        <div id="hud-replay" class="replay-banner" hidden>
+          <span class="replay-dot"></span>
+          <span id="replay-label">地面观众视角 · 表演回放</span>
+        </div>
+
+        <!-- Flight state crisp 2-tier telemetry -->
+        <div id="hud-flight" class="flight-telemetry" hidden>
+          <div class="flight-top-pill">
+            <div class="timer-readout">
+              <span id="timer-val">15.0</span><span class="unit">s</span>
+            </div>
+            <span class="hud-vsep"></span>
+            <div class="score-readout">
+              <span class="score-k">SCORE</span>
+              <strong id="score-val">0</strong>
+            </div>
+            <span id="combo-pill" class="combo-pill" hidden>×2 连击</span>
+          </div>
+          <div class="meta-row">
+            <span id="flight-course-name" class="course-tag">低空高速通场</span>
+            <span class="sep">·</span>
+            <span>穿环 <strong id="hoop-val">0</strong>/<span id="hoop-total">6</span></span>
+            <span class="sep">·</span>
+            <span><strong id="speed-val">17</strong> m/s</span>
+            <span class="sep">·</span>
+            <span><strong id="distance-val">0.0</strong> m</span>
+            <span id="boost-pill" class="boost-pill" hidden>握拳加速</span>
+            <span id="smoke-pill" class="smoke-pill" hidden>三色彩烟</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-right-toolbar" role="toolbar" aria-label="快捷工具">
+        <button id="btn-spotter-mode" class="tb-btn" type="button" title="进入珠海航展长焦抓拍/录像模拟器">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+          <span id="spotter-mode-label" class="tb-label">抓拍</span>
+        </button>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <button id="btn-leaderboard" class="tb-btn" type="button" title="B站机型挑战排行榜">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+            <path d="M4 22h16"/>
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+          </svg>
+          <span class="tb-label">榜单</span>
+        </button>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <button id="btn-quality" class="tb-btn" type="button" title="点击切换画质档位（自动 / 极致 / 均衡 / 流畅）">
+          <span id="quality-label" class="tb-label">自动</span>
+        </button>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <button id="btn-sound" class="tb-btn tb-icon-only" type="button" aria-pressed="true" title="开关音效" aria-label="开关音效">
+          <svg id="sound-ico-on" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+            <path d="M19 5a9 9 0 0 1 0 14"/>
+          </svg>
+          <svg id="sound-ico-off" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <button id="btn-guide" class="tb-btn" type="button" title="起飞前手势教学">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.8-2.5 2-2.5 3.5"/>
+            <circle cx="12" cy="17" r="0.8" fill="currentColor"/>
+          </svg>
+          <span id="guide-btn-label" class="tb-label">教学</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Minimalist Aircraft Science & Airshow Spec Card (Ready state, desktop left margin) -->
+    <aside id="spec-card" class="spec-card" aria-label="机型档案">
+      <div class="spec-head">
+        <span id="spec-name" class="spec-name">歼-20A</span>
+        <span id="spec-tag" class="spec-tag">隐身王牌</span>
+      </div>
+      <div id="spec-role" class="spec-role">重型第五代隐身制空战机</div>
+      <div class="spec-bars">
+        <div class="spec-bar-row"><span>极速</span><div class="spec-track"><div id="spec-bar-speed" class="spec-fill" style="width:96%"></div></div></div>
+        <div class="spec-bar-row"><span>机动</span><div class="spec-track"><div id="spec-bar-agility" class="spec-fill" style="width:88%"></div></div></div>
+        <div class="spec-bar-row"><span>体量</span><div class="spec-track"><div id="spec-bar-size" class="spec-fill" style="width:74%"></div></div></div>
+      </div>
+      <p id="spec-fact" class="spec-fact">鸭式布局与升力体气动设计，珠海航展压轴明星</p>
+    </aside>
+
+    <!-- Idle Attract Mode Whisper -->
+    <div id="attract-pill" class="attract-pill" hidden>2026 珠海航展自动巡演中 · 伸手或点击屏幕立即起飞</div>
+
+    <!-- Screen-Edge Off-Screen Next-Gate Guidance Arrow (appears ONLY when next gate leaves camera view!) -->
+    <div id="edge-gate-guide" class="edge-gate-guide" hidden>
+      <div id="edge-gate-arrow" class="edge-gate-arrow" aria-hidden="true"></div>
+      <span id="edge-gate-dist" class="edge-gate-dist">48m</span>
+    </div>
+
+    <!-- Pre-Takeoff Tower Countdown Overlay (3-2-1-GO) -->
+    <div id="countdown-overlay" class="countdown-overlay" hidden>
+      <div class="countdown-ring-wrap">
+        <svg class="countdown-ring-svg" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="countdown-ring-bg" cx="60" cy="60" r="52"></circle>
+          <circle id="countdown-ring-arc" class="countdown-ring-arc" cx="60" cy="60" r="52"></circle>
+        </svg>
+        <div id="countdown-num" class="countdown-num">3</div>
+      </div>
+      <div id="countdown-sub" class="countdown-sub">塔台指令 · 跑道准备起飞</div>
+    </div>
+
+    <!-- Minimalist Aerobatic Stunt Toast -->
+    <div id="stunt-toast" class="stunt-toast" hidden>✦ 完美桶滚</div>
+
+    <!-- Finale Glass Card -->
+    <section id="finale-card" class="finale-card" hidden>
+      <div id="finale-eyebrow" class="finale-eyebrow">珠海航展 · 表演圆满完成</div>
+      <h2 id="finale-rank" class="finale-rank">蓝天领航员</h2>
+      <div id="finale-badges" class="finale-badges" hidden></div>
+      <div class="finale-stats">
+        <div class="stat">
+          <span class="stat-label">表演总分</span>
+          <strong id="stat-score">0</strong>
+        </div>
+        <div class="stat">
+          <span class="stat-label">空中穿环</span>
+          <strong id="stat-hoops">0 / 6</strong>
+        </div>
+        <div class="stat">
+          <span class="stat-label">飞行航程</span>
+          <strong id="stat-dist">0.0 m</strong>
+        </div>
+        <div class="stat" hidden>
+          <span class="stat-label">彩烟时长</span>
+          <strong id="stat-smoke">0.0 s</strong>
+        </div>
+      </div>
+      <div class="finale-bili-bar" id="finale-bili-bar">
+        <div class="bili-avatar-wrap" id="finale-avatar-wrap">
+          <img id="finale-bili-avatar" class="bili-avatar-img" alt="" hidden />
+          <span id="finale-bili-initial" class="bili-avatar-initial">B</span>
+        </div>
+        <input id="finale-bili-input" class="bili-input" type="text" maxlength="20" placeholder="输入 B站 UID 或昵称上榜" aria-label="B站 UID 或昵称" />
+        <button id="btn-bili-submit" class="pill bili-submit-btn" type="button">上榜</button>
+      </div>
+      <div id="finale-bili-status" class="bili-status" hidden></div>
+      <div class="finale-actions">
+        <button id="btn-toggle-card" class="pill primary-cta-btn" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <polygon points="6 4 20 12 6 20 6 4"/>
+          </svg>
+          <span>全屏欣赏表演</span>
+        </button>
+        <div class="finale-sub-actions">
+          <button id="btn-snapshot-card" class="pill secondary-btn" type="button">保存航展海报</button>
+          <button id="btn-replay" class="pill secondary-btn" type="button">返回跑道</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Floating replay camera presets & restore button during full-screen replay -->
+    <div id="replay-dock" class="replay-dock" hidden>
+      <div id="replay-preset-bar" class="replay-preset-bar" role="radiogroup" aria-label="回放镜头预设"></div>
+      <div class="replay-dock-actions">
+        <button id="btn-snapshot" class="pill snapshot-btn" type="button">抓拍纪念海报</button>
+        <button id="btn-show-card" class="pill restore-card-btn" type="button">显示成绩 / 返回跑道</button>
+      </div>
+    </div>
+
+    <!-- Interactive 4-Step Pre-Flight Tutorial Dock -->
+    <section id="tutorial-dock" class="tutorial-dock" hidden>
+      <div class="tut-prompt-pill">
+        <span id="tut-desc" class="tut-desc-text">自由上下左右移动手掌，点亮四个方向</span>
+        <div id="tut-dir-badges" class="tut-dir-badges">
+          <span class="dir-chip" data-dir="up">↑ 上</span>
+          <span class="dir-chip" data-dir="down">↓ 下</span>
+          <span class="dir-chip" data-dir="left">← 左</span>
+          <span class="dir-chip" data-dir="right">→ 右</span>
+        </div>
+        <div id="tut-hold-track" class="tut-mini-track" hidden><div id="tut-hold-fill" class="tut-mini-fill"></div></div>
+        <div id="tut-gate-legend" class="tut-gate-legend" hidden>
+          <span class="gate-leg-chip g-blue">🔵 穿心</span>
+          <span class="gate-leg-chip g-smoke">🌈 五指彩烟</span>
+          <span class="gate-leg-chip g-mach">🟠 握拳音爆</span>
+          <span class="gate-leg-chip g-knife">🟣 旋腕刀锋</span>
+        </div>
+      </div>
+      <div class="tut-controls">
+        <div class="tut-steps" role="tablist" aria-label="起飞前操舵演练">
+          <button type="button" class="tut-step-btn active" data-step="0">✥ 控向</button>
+          <button type="button" class="tut-step-btn" data-step="1">✊ 加速</button>
+          <button type="button" class="tut-step-btn" data-step="2">🖐 彩烟</button>
+          <button type="button" class="tut-step-btn" data-step="3">👌 OK</button>
+        </div>
+        <button id="btn-tut-start" class="pill tut-start-btn" type="button">跳过教学</button>
+      </div>
+    </section>
+
+    <!-- Spotter Optical Viewfinder Overlay (4 corner brackets + AF Lock Reticle + EXIF + Bottom Camera Dock) -->
+    <div id="spotter-viewfinder" class="spotter-viewfinder" hidden>
+      <div class="vf-bracket vf-tl"></div>
+      <div class="vf-bracket vf-tr"></div>
+      <div class="vf-bracket vf-bl"></div>
+      <div class="vf-bracket vf-br"></div>
+      <div id="vf-af-box" class="vf-af-box">
+        <span id="vf-af-tag" class="vf-af-tag">AF-C</span>
+      </div>
+      <div id="vf-exif" class="vf-exif">1/2000s · F2.8 · ISO 100 · 135mm</div>
+      <div id="vf-gesture-hint" class="vf-gesture-hint">移动手掌跟拍战机 · ✊ 快速合拢拍照</div>
+    </div>
+
+    <div id="spotter-dock" class="spotter-dock" hidden>
+      <div id="spotter-filmstrip" class="spotter-filmstrip" hidden></div>
+      <div class="spotter-controls-bar">
+        <div class="spotter-seg" role="radiogroup" aria-label="拍摄模式">
+          <button id="btn-cap-photo" class="spotter-seg-btn active" type="button">📷 拍照</button>
+          <button id="btn-cap-video" class="spotter-seg-btn" type="button">🎥 录像</button>
+        </div>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <div class="spotter-seg" id="spotter-zoom-bar" role="radiogroup" aria-label="焦段选择">
+          <button class="spotter-seg-btn" data-fov="44" data-mm="70mm" type="button">70mm</button>
+          <button class="spotter-seg-btn active" data-fov="28" data-mm="135mm" type="button">135mm</button>
+          <button class="spotter-seg-btn" data-fov="18" data-mm="200mm" type="button">200mm</button>
+          <button class="spotter-seg-btn" data-fov="12" data-mm="300mm" type="button">300mm</button>
+        </div>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <button id="btn-spotter-shutter" class="spotter-shutter-btn" type="button" title="拍照 / 开始或结束录像 (空格 / ✊快速合拢)" aria-label="快门"></button>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <button id="btn-spotter-routine" class="spotter-seg-btn" type="button" title="切换下一套特技表演动作">换动作</button>
+        <button id="btn-spotter-exit" class="spotter-seg-btn" type="button">返回驾驶</button>
+      </div>
+    </div>
+
+    <!-- Bottom Dock (Unified Cohesive 2-Row Glass Selector with Integrated Formation Switch) -->
+    <footer class="bottom-dock" id="bottom-dock">
+      <button id="takeoff-cue" class="takeoff-cue" type="button" aria-label="开始起飞">
+        <span id="takeoff-cue-icon" class="takeoff-cue-icon" aria-hidden="true">🚀</span>
+        <span id="takeoff-cue-text">按住 Shift / 空格（或点此）· 倒计时起飞</span>
+      </button>
+      <div class="course-picker" id="course-picker" role="radiogroup" aria-label="选择表演科目"></div>
+      <div class="plane-bar-unified">
+        <div class="plane-picker-inner" id="plane-picker" role="radiogroup" aria-label="选择航展机型"></div>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <button id="btn-formation" class="formation-inline-btn" type="button" aria-pressed="false" title="开启八一三机编队伴飞">
+          <span class="formation-dot"></span>
+          <span>三机编队</span>
+        </button>
+      </div>
+      <p class="hint" id="hint-text" hidden></p>
+    </footer>
+
+    <!-- Gentle Hand-Lost Safety Whisper -->
+    <div id="hand-lost-pill" class="hand-lost-pill" hidden>未检测到手掌，请将手放入镜头视野内</div>
+
+    <!-- Live Minimalist Attitude & Fist-Throttle Reticle -->
+    <div class="attitude-wrap" id="attitude-hud" hidden>
+      <div class="attitude-ring" id="attitude-ring">
+        <svg class="boost-ring-svg" viewBox="0 0 60 60" aria-hidden="true">
+          <circle id="boost-ring-arc" class="boost-ring-arc" cx="30" cy="30" r="28" />
+        </svg>
+        <span class="hoop-dir-wrap" id="hoop-dir-wrap" hidden><span class="hoop-dir-arrow"></span></span>
+        <span class="axis-h"></span>
+        <span class="axis-v"></span>
+        <span class="attitude-dot" id="attitude-dot"></span>
+      </div>
+      <span class="attitude-caption" id="attitude-caption">起飞滑跃 · 抬手居中准备接管</span>
+    </div>
+  </div>
+
+  <!-- First-Visit Minimalist Welcome Choice Modal -->
+  <div class="cal-backdrop" id="welcome-modal" hidden>
+    <div class="welcome-card" role="dialog" aria-modal="true" aria-label="选择体验方式">
+      <div class="welcome-emblem">
+        <img src="./assets/airshow-logo.png" width="76" height="76" alt="2026 中国航展官方标志" style="border-radius: 50%; background: #ffffff; padding: 5px; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);" />
+      </div>
+      <div class="eyebrow">AIRSHOW CHINA 2026 · 30TH</div>
+      <h2 class="welcome-title">珠海航展 · 空中表演</h2>
+      <p class="welcome-sub">隔空手势驾驭国之重器，在珠海蓝天拉出三色彩烟</p>
+      <div class="welcome-actions">
+        <button id="btn-welcome-cam" class="pill primary-cta-btn" type="button">开启摄像头 · 手势飞行（推荐）</button>
+        <button id="btn-welcome-mouse" class="pill secondary-btn" type="button">暂不开摄像头 · 鼠标体验</button>
+      </div>
+      <p class="welcome-privacy">🔒 摄像头画面仅在本地实时识别，绝不上传</p>
+    </div>
+  </div>
+
+  <!-- Minimalist Hand Calibration Overlay -->
+  <div class="cal-backdrop" id="cal-modal" hidden>
+    <div class="cal-card" role="dialog" aria-modal="true" aria-label="手势原点校准">
+      <div class="eyebrow">CALIBRATION · 手势校准</div>
+      <h2 class="cal-title">自然张开手掌，停在舒适位置</h2>
+      <p class="cal-sub">无需居中，放在你惯用手最放松的位置即可</p>
+
+      <div class="cal-ring-wrap">
+        <svg class="cal-ring-svg" viewBox="0 0 88 88" aria-hidden="true">
+          <circle class="cal-ring-bg" cx="44" cy="44" r="38" />
+          <circle id="cal-ring-arc" class="cal-ring-arc" cx="44" cy="44" r="38" />
+        </svg>
+        <div id="cal-icon" class="cal-icon">✋</div>
+      </div>
+
+      <p id="cal-status" class="cal-status">请在镜头前伸出惯用手</p>
+      <button id="btn-cal-skip" class="cal-skip-btn" type="button">暂时跳过</button>
+    </div>
+  </div>
+
+  <!-- Bilibili Per-Aircraft x Per-Challenge Leaderboard Modal -->
+  <div class="cal-backdrop" id="leaderboard-modal" hidden>
+    <div class="lb-card" role="dialog" aria-modal="true" aria-label="珠海航展 B站王牌榜">
+      <div class="lb-header">
+        <div>
+          <div class="eyebrow">BILIBILI AIRSHOW RANKING</div>
+          <h2 class="lb-title">2026 珠海航展 · 王牌榜</h2>
+        </div>
+        <button id="btn-lb-close" class="pill icon-pill" type="button" aria-label="关闭排行榜">✕</button>
+      </div>
+      <div id="lb-plane-tabs" class="lb-tab-row" role="tablist" aria-label="按机型筛选"></div>
+      <div id="lb-course-tabs" class="lb-tab-row lb-course-row" role="tablist" aria-label="按挑战筛选"></div>
+      <div class="lb-rule-note">排序规则：限手势操控完赛上榜 · 全环通关优先 · 同档按最高分</div>
+      <div id="lb-list" class="lb-list"></div>
+      <div class="lb-bind-bar">
+        <input id="lb-uid-input" class="bili-input" type="text" maxlength="20" placeholder="绑定 B站 UID 自动读取头像与昵称" aria-label="绑定 B站 UID" />
+        <button id="btn-lb-bind" class="pill bili-submit-btn" type="button">读取B站</button>
+      </div>
+      <div id="lb-bind-status" class="bili-status" hidden></div>
+    </div>
+  </div>
+
+  <!-- Spotter Video Recording Preview Modal -->
+  <div class="cal-backdrop" id="video-modal" hidden>
+    <div class="poster-modal-card" role="dialog" aria-modal="true" aria-label="航展录像回放">
+      <div class="eyebrow">2026 珠海航展 · 现场抓拍录像</div>
+      <video id="video-preview-el" class="video-preview-el" controls autoplay loop playsinline></video>
+      <div class="poster-modal-actions">
+        <button id="btn-video-download" class="pill primary-cta-btn" type="button">下载航展录像</button>
+        <button id="btn-video-close" class="pill secondary-btn" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DSLR Shutter Flash Overlay -->
+  <div id="shutter-flash" class="shutter-flash" hidden></div>
+
+  <!-- Commemorative Zhuhai Airshow 2026 Poster Preview Modal -->
+  <div class="cal-backdrop" id="poster-modal" hidden>
+    <div class="poster-modal-card" role="dialog" aria-modal="true" aria-label="2026 珠海航展纪念海报">
+      <img id="poster-preview-img" class="poster-preview-img" alt="2026 珠海航展飞行纪念海报" />
+      <div class="poster-modal-actions">
+        <button id="btn-poster-download" class="pill primary-cta-btn" type="button">下载高清纪念海报 (PNG)</button>
+        <button id="btn-poster-close" class="pill secondary-btn" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimalist Supersonic Mach-Boom Radial Flash -->
+  <div id="sonic-flash" class="sonic-flash" hidden></div>
+
+  <!-- Minimal draggable & resizable webcam preview -->
+  <div class="cam-pip" id="cam-pip" hidden title="拖动移动位置，拖拽右下角缩放大小">
+    <video id="cam-video" playsinline webkit-playsinline="true" x5-playsinline="true" x5-video-player-type="h5" x5-video-player-fullscreen="false" muted></video>
+    <canvas id="cam-overlay" width="180" height="135"></canvas>
+    <div id="cam-pip-resize" class="cam-pip-resize" title="拖拽调整窗口大小" aria-label="调整摄像头窗口大小"></div>
+  </div>
+
+  <!-- Floating hand cursor (used only when hovering UI buttons) -->
+  <div class="hand-cursor" id="hand-cursor" hidden></div>
+
+  <script src="./assets/three.min.js"></script>
+  <script src="./assets/GLTFLoader.js"></script>
+  <script src="./src/sound.js?v=29"></script>
+  <script src="./src/world-props.js?v=29"></script>
+  <script src="./src/planes.js?v=35"></script>
+  <script src="./src/spotter-mode.js?v=29"></script>
+  <script src="./src/hand-3d.js?v=29"></script>
+  <script src="./src/hand-tracker.js?v=30"></script>
+  <script src="./src/leaderboard.js?v=29"></script>
+  <script src="./src/app.js?v=34"></script>
+</body>
+</html>
