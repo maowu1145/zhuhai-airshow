@@ -2296,6 +2296,160 @@ body {
   color: var(--ink);
 }
 
+/* Exclusive Aircraft Lock Badge & Follow/Triple-Like Unlock Modal */
+.plane-chip.locked {
+  opacity: 0.78;
+}
+
+.plane-chip .chip-lock {
+  font-size: 11px;
+  line-height: 1;
+  margin-left: 2px;
+  opacity: 0.85;
+}
+
+.unlock-card {
+  width: min(410px, 92vw);
+  padding: 20px 20px 18px;
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.26);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--ink);
+}
+
+.unlock-sub {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.unlock-sub strong {
+  color: var(--ink);
+}
+
+.unlock-video-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.05);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.unlock-video-cover {
+  width: 84px;
+  height: 52px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: rgba(15, 23, 42, 0.12);
+}
+
+.unlock-video-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.unlock-video-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: #0284c7;
+  letter-spacing: 0.04em;
+}
+
+.unlock-video-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.35;
+}
+
+.unlock-checklist {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.unlock-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.045);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.unlock-item .ul-ico {
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.unlock-item .ul-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.unlock-item .ul-state {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.unlock-item.done {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.42);
+}
+
+.unlock-item.done .ul-state {
+  color: #059669;
+}
+
+.unlock-status-msg {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0369a1;
+  background: rgba(14, 165, 233, 0.08);
+  border-radius: 10px;
+  padding: 7px 10px;
+  text-align: center;
+}
+
+.unlock-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.unlock-go-btn,
+.unlock-verify-btn {
+  width: 100%;
+  height: 42px;
+  font-weight: 700;
+}
+
 /* Celebratory Confetti & Fireworks Canvas Overlay */
 .confetti-canvas {
   position: fixed;

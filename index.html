@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <title>2026 珠海航展 · 手势空中表演</title>
-  <link rel="stylesheet" href="./src/style.css?v=46">
+  <link rel="stylesheet" href="./src/style.css?v=47">
 </head>
 <body>
   <canvas id="scene-canvas"></canvas>
@@ -410,6 +410,42 @@
     </div>
   </div>
 
+  <!-- Exclusive Aircraft Unlock Modal (Follow 猫巫 + Triple-Like Latest Video via Bilibili Toy SDK) -->
+  <div class="cal-backdrop" id="unlock-modal" hidden>
+    <div class="unlock-card" role="dialog" aria-modal="true" aria-label="解锁隐身王牌战机">
+      <div class="lb-header">
+        <div>
+          <div class="eyebrow">EXCLUSIVE · 粉丝专属王牌</div>
+          <h2 class="lb-title">解锁「歼-35A」与「苏-57」</h2>
+        </div>
+        <button id="btn-unlock-close" class="pill icon-pill" type="button" aria-label="关闭">✕</button>
+      </div>
+      <p class="unlock-sub">关注 <strong>猫巫</strong> 并给猫巫最新一条视频 <strong>一键三连（点赞 + 投币 + 收藏）</strong>，即可永久解锁两款隐身王牌战机！</p>
+
+      <div id="unlock-video-card" class="unlock-video-card" hidden>
+        <img id="unlock-video-cover" class="unlock-video-cover" alt="" />
+        <div class="unlock-video-info">
+          <span class="unlock-video-tag">猫巫最新视频</span>
+          <div id="unlock-video-title" class="unlock-video-title">BV1r6CozWEpb</div>
+        </div>
+      </div>
+
+      <div class="unlock-checklist" id="unlock-checklist">
+        <div class="unlock-item" id="ul-follow"><span class="ul-ico">➕</span><span class="ul-label">关注猫巫</span><span class="ul-state">待验证</span></div>
+        <div class="unlock-item" id="ul-like"><span class="ul-ico">👍</span><span class="ul-label">点赞视频</span><span class="ul-state">待验证</span></div>
+        <div class="unlock-item" id="ul-coin"><span class="ul-ico">🪙</span><span class="ul-label">投币视频</span><span class="ul-state">待验证</span></div>
+        <div class="unlock-item" id="ul-fav"><span class="ul-ico">⭐</span><span class="ul-label">收藏视频</span><span class="ul-state">待验证</span></div>
+      </div>
+
+      <div id="unlock-status-msg" class="unlock-status-msg" hidden></div>
+
+      <div class="unlock-actions">
+        <button id="btn-unlock-go" class="pill primary-cta-btn unlock-go-btn" type="button">去最新视频关注 + 一键三连</button>
+        <button id="btn-unlock-verify" class="pill secondary-btn unlock-verify-btn" type="button">已关注三连 · 刷新验证解锁</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Spotter Video Recording Preview Modal -->
   <div class="cal-backdrop" id="video-modal" hidden>
     <div class="poster-modal-card" role="dialog" aria-modal="true" aria-label="航展录像回放">
@@ -459,6 +495,6 @@
   <script src="./src/hand-3d.js?v=38"></script>
   <script src="./src/hand-tracker.js?v=38"></script>
   <script src="./src/leaderboard.js?v=38"></script>
-  <script src="./src/app.js?v=46"></script>
+  <script src="./src/app.js?v=47"></script>
 </body>
 </html>

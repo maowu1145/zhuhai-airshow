@@ -375,6 +375,18 @@
   const videoPreviewEl = document.getElementById('video-preview-el');
   const btnVideoDownload = document.getElementById('btn-video-download');
   const btnVideoClose = document.getElementById('btn-video-close');
+  const unlockModal = document.getElementById('unlock-modal');
+  const btnUnlockClose = document.getElementById('btn-unlock-close');
+  const unlockVideoCard = document.getElementById('unlock-video-card');
+  const unlockVideoCover = document.getElementById('unlock-video-cover');
+  const unlockVideoTitle = document.getElementById('unlock-video-title');
+  const ulFollow = document.getElementById('ul-follow');
+  const ulLike = document.getElementById('ul-like');
+  const ulCoin = document.getElementById('ul-coin');
+  const ulFav = document.getElementById('ul-fav');
+  const unlockStatusMsg = document.getElementById('unlock-status-msg');
+  const btnUnlockGo = document.getElementById('btn-unlock-go');
+  const btnUnlockVerify = document.getElementById('btn-unlock-verify');
   const countdownOverlay = document.getElementById('countdown-overlay');
   const countdownRingArc = document.getElementById('countdown-ring-arc');
   const countdownNum = document.getElementById('countdown-num');
@@ -1909,8 +1921,244 @@
     }
   }
 
+  // --- Exclusive Aircraft Unlock (Follow 猫巫 + Triple-Like Latest Video via Official Bilibili Toy SDK) ---
+  const VIP_LOCKED_PLANES = { j35: true, su57: true };
+  const DEFAULT_LATEST_BVID = 'BV1r6CozWEpb';
+  let vipPlanesUnlocked = safeGetStorage('zhuhai_vip_planes_unlocked_v1', '') === '1';
+  let pendingUnlockPlaneId = '';
+  let latestAuthorVideo = { bvid: DEFAULT_LATEST_BVID, title: '猫巫最新航展视频 (BV1r6CozWEpb)', cover: '' };
+  let authorVideoFetched = false;
+  let unlockCheckInFlight = false;
+
+  function isPlaneLocked(id) {
+    return Boolean(VIP_LOCKED_PLANES[id]) && !vipPlanesUnlocked;
+  }
+
+  function isToySdkHost() {
+    const h = (window.location && window.location.hostname) || '';
+    if (h === '127.0.0.1' || h === 'localhost') return false;
+    return Boolean(window.toy);
+  }
+
+  function setUnlockItemState(el, ok, pendingText) {
+    if (!el) return;
+    el.classList.toggle('done', Boolean(ok));
+    const st = el.querySelector('.ul-state');
+    if (st) st.textContent = ok ? '✓ 已完成' : (pendingText || '未完成');
+  }
+
+  function showUnlockStatus(msg) {
+    if (!unlockStatusMsg) return;
+    if (!msg) {
+      unlockStatusMsg.hidden = true;
+      return;
+    }
+    unlockStatusMsg.textContent = msg;
+    unlockStatusMsg.hidden = false;
+  }
+
+  function renderUnlockVideoCard() {
+    if (!unlockVideoCard || !latestAuthorVideo) return;
+    unlockVideoCard.hidden = false;
+    if (unlockVideoTitle) {
+      unlockVideoTitle.textContent = latestAuthorVideo.title || latestAuthorVideo.bvid;
+    }
+    if (unlockVideoCover) {
+      if (latestAuthorVideo.cover) {
+        const coverHttps = latestAuthorVideo.cover.startsWith('http://')
+          ? `https://${latestAuthorVideo.cover.slice(7)}`
+          : latestAuthorVideo.cover;
+        unlockVideoCover.src = coverHttps;
+        unlockVideoCover.hidden = false;
+      } else {
+        unlockVideoCover.hidden = true;
+      }
+    }
+  }
+
+  async function resolveAuthorLatestVideo() {
+    if (authorVideoFetched || !isToySdkHost() || !window.toy) return latestAuthorVideo;
+    authorVideoFetched = true;
+    try {
+      if (typeof window.toy.getAuthorVideoRange === 'function') {
+        const end = Math.floor(Date.now() / 1000);
+        let start;
+        let newest = null;
+        for (let page = 0; page < 4; page += 1) {
+          const res = await Promise.race([
+            window.toy.getAuthorVideoRange(start ? { start, end } : { end }),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3500)),
+          ]);
+          const items = (res && Array.isArray(res.items)) ? res.items : [];
+          if (items.length > 0) {
+            const last = items[items.length - 1];
+            if (!newest || (last.publishTime || 0) >= (newest.publishTime || 0)) {
+              newest = last;
+            }
+          }
+          if (!res || !res.hasMore || items.length === 0) break;
+          start = items[items.length - 1].publishTime;
+        }
+        if (newest && newest.bvid) {
+          latestAuthorVideo = {
+            bvid: newest.bvid,
+            aid: newest.aid,
+            title: newest.title || newest.bvid,
+            cover: newest.cover || '',
+          };
+          renderUnlockVideoCard();
+          return latestAuthorVideo;
+        }
+      }
+      // Fallback: fetch metadata for DEFAULT_LATEST_BVID via getAuthorVideos
+      if (typeof window.toy.getAuthorVideos === 'function') {
+        const res = await window.toy.getAuthorVideos({ videos: [{ bvid: DEFAULT_LATEST_BVID }] });
+        const list = (res && Array.isArray(res.items)) ? res.items : ((res && res.data && Array.isArray(res.data.items)) ? res.data.items : []);
+        if (list[0] && list[0].bvid) {
+          latestAuthorVideo = {
+            bvid: list[0].bvid,
+            aid: list[0].aid,
+            title: list[0].title || list[0].bvid,
+            cover: list[0].cover || '',
+          };
+        }
+      }
+    } catch (_) {}
+    renderUnlockVideoCard();
+    return latestAuthorVideo;
+  }
+
+  async function verifyVipUnlock(userTriggered) {
+    if (vipPlanesUnlocked || unlockCheckInFlight) return vipPlanesUnlocked;
+    unlockCheckInFlight = true;
+    if (userTriggered) showUnlockStatus('正在通过 B站 Toy 接口验证关注与三连状态…');
+    try {
+      if (!isToySdkHost() || !window.toy) {
+        setUnlockItemState(ulFollow, false, '需在B站Toy内');
+        setUnlockItemState(ulLike, false, '需在B站Toy内');
+        setUnlockItemState(ulCoin, false, '需在B站Toy内');
+        setUnlockItemState(ulFav, false, '需在B站Toy内');
+        if (userTriggered) {
+          showUnlockStatus('请在哔哩哔哩 Toy 中打开以自动校验关注猫巫与最新视频三连状态');
+        }
+        return false;
+      }
+
+      const vid = await resolveAuthorLatestVideo();
+      const targetBvid = (vid && vid.bvid) || DEFAULT_LATEST_BVID;
+
+      // 1. Check follow status via official toy.getAuthorRelation()
+      let isFollowing = false;
+      if (typeof window.toy.getAuthorRelation === 'function') {
+        try {
+          const rel = await window.toy.getAuthorRelation();
+          if (rel && rel.status === 'ok' && rel.data) {
+            isFollowing = Boolean(rel.data.isFollowing);
+          }
+        } catch (_) {}
+      }
+
+      // 2. Check like + coin + favorite on latest video via official toy.getVideoUserActions()
+      let liked = false;
+      let coined = false;
+      let favorited = false;
+      if (typeof window.toy.getVideoUserActions === 'function') {
+        try {
+          const act = await window.toy.getVideoUserActions({ videos: [{ bvid: targetBvid }] });
+          const items = (act && Array.isArray(act.items)) ? act.items : [];
+          const hit = items.find((it) => it && it.status === 'ok');
+          if (hit) {
+            liked = Boolean(hit.liked);
+            coined = Number(hit.coinCount || 0) > 0;
+            favorited = Boolean(hit.favorited);
+          }
+        } catch (_) {}
+      }
+
+      setUnlockItemState(ulFollow, isFollowing, '未关注');
+      setUnlockItemState(ulLike, liked, '未点赞');
+      setUnlockItemState(ulCoin, coined, '未投币');
+      setUnlockItemState(ulFav, favorited, '未收藏');
+
+      if (isFollowing && liked && coined && favorited) {
+        vipPlanesUnlocked = true;
+        safeSetStorage('zhuhai_vip_planes_unlocked_v1', '1');
+        renderPlanePicker();
+        if (unlockModal) unlockModal.hidden = true;
+        showUnlockStatus('');
+        if (sound && sound.playVictoryCelebration) sound.playVictoryCelebration(true);
+        launchCelebrationParticles(true);
+        showStuntToast('🎉 感谢关注猫巫并一键三连！「歼-35A」与「苏-57」已永久解锁！');
+        if (pendingUnlockPlaneId) {
+          const targetId = pendingUnlockPlaneId;
+          pendingUnlockPlaneId = '';
+          setPlaneType(targetId);
+        }
+        return true;
+      }
+
+      if (userTriggered) {
+        const missing = [];
+        if (!isFollowing) missing.push('关注猫巫');
+        if (!liked) missing.push('点赞');
+        if (!coined) missing.push('投币');
+        if (!favorited) missing.push('收藏');
+        showUnlockStatus(`还差：${missing.join('、')}，完成后点刷新即可解锁！`);
+      }
+      return false;
+    } finally {
+      unlockCheckInFlight = false;
+    }
+  }
+
+  function openUnlockModal(planeId) {
+    pendingUnlockPlaneId = planeId || 'j35';
+    renderUnlockVideoCard();
+    showUnlockStatus('');
+    if (unlockModal) unlockModal.hidden = false;
+    verifyVipUnlock(false);
+  }
+
+  if (btnUnlockClose && unlockModal) {
+    btnUnlockClose.addEventListener('click', () => { unlockModal.hidden = true; });
+    unlockModal.addEventListener('click', (e) => {
+      if (e.target === unlockModal) unlockModal.hidden = true;
+    });
+  }
+  if (btnUnlockGo) {
+    btnUnlockGo.addEventListener('click', async () => {
+      const targetBvid = (latestAuthorVideo && latestAuthorVideo.bvid) || DEFAULT_LATEST_BVID;
+      if (isToySdkHost() && window.toy && typeof window.toy.navigate === 'function') {
+        try {
+          await window.toy.navigate({ type: 'video', id: targetBvid, extra: { from: 'toy' } });
+          return;
+        } catch (_) {}
+      }
+      window.open(`https://www.bilibili.com/video/${targetBvid}/`, '_blank', 'noopener');
+    });
+  }
+  if (btnUnlockVerify) {
+    btnUnlockVerify.addEventListener('click', () => {
+      verifyVipUnlock(true);
+    });
+  }
+  // Auto-recheck unlock status when player returns from Bilibili video page!
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !vipPlanesUnlocked && unlockModal && !unlockModal.hidden) {
+      verifyVipUnlock(false);
+    }
+  });
+  // Silent background check on launch inside Bilibili Toy so already-followed + triple-liked fans unlock immediately!
+  if (!vipPlanesUnlocked && isToySdkHost()) {
+    setTimeout(() => { verifyVipUnlock(false); }, 1200);
+  }
+
   function setPlaneType(id) {
     if (phase === 'countdown' || phase === 'takeoff' || phase === 'climbing' || phase === 'flying') return;
+    if (isPlaneLocked(id)) {
+      openUnlockModal(id);
+      return;
+    }
     selectedPlaneId = id;
     if (planeMesh) {
       scene.remove(planeMesh);
@@ -2119,11 +2367,13 @@
   function renderPlanePicker() {
     planePicker.innerHTML = '';
     PLANE_TYPES.forEach((p) => {
+      const locked = isPlaneLocked(p.id);
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `plane-chip${p.id === selectedPlaneId ? ' active' : ''}`;
+      btn.className = `plane-chip${p.id === selectedPlaneId ? ' active' : ''}${locked ? ' locked' : ''}`;
       btn.dataset.planeId = p.id;
-      btn.innerHTML = `<span class="chip-dot" style="background:${p.accentHex}"></span><span>${p.name}</span><span class="chip-tag">${p.tag}</span>`;
+      const lockHtml = locked ? '<span class="chip-lock" aria-label="需解锁">🔒</span>' : '';
+      btn.innerHTML = `<span class="chip-dot" style="background:${p.accentHex}"></span><span>${p.name}</span>${lockHtml}<span class="chip-tag">${p.tag}</span>`;
       btn.addEventListener('click', () => setPlaneType(p.id));
       planePicker.appendChild(btn);
     });
@@ -3719,7 +3969,7 @@
   let lastHandHoveredBtn = null;
   function checkHandUi(px, py, justPinched) {
     // Prioritize topmost open modal if any modal is visible
-    const modals = [videoModal, posterModal, leaderboardModal, welcomeModal, calModal];
+    const modals = [unlockModal, videoModal, posterModal, leaderboardModal, welcomeModal, calModal];
     let scope = null;
     for (let i = 0; i < modals.length; i += 1) {
       if (modals[i] && !modals[i].hidden) {
@@ -3834,6 +4084,7 @@
         || (leaderboardModal && !leaderboardModal.hidden)
         || (posterModal && !posterModal.hidden)
         || (videoModal && !videoModal.hidden)
+        || (unlockModal && !unlockModal.hidden)
       );
 
       const justPinched = hand.pinching && !handPrevPinch;
